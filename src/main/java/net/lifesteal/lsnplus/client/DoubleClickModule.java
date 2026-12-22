@@ -6,7 +6,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.AxeItem;
 
 /** Adds one follow-up axe hit one client tick after hitting an actively raised shield. */
 public final class DoubleClickModule {
@@ -25,7 +24,7 @@ public final class DoubleClickModule {
         Minecraft client = Minecraft.getInstance();
         if (!LSNPlusClient.isEnabled() || sendingFollowUp
                 || player != client.player
-                || !(player.getMainHandItem().getItem() instanceof AxeItem)
+                || !String.valueOf(player.getMainHandItem().getItem()).toLowerCase().contains("axe")
                 || !(target instanceof LivingEntity livingTarget)
                 || !livingTarget.isBlocking()) {
             return;
@@ -54,7 +53,7 @@ public final class DoubleClickModule {
         ticksUntilFollowUp = 0;
 
         if (!target.isAlive() || target.level() != client.level
-                || !(client.player.getMainHandItem().getItem() instanceof AxeItem)) {
+                || !String.valueOf(client.player.getMainHandItem().getItem()).toLowerCase().contains("axe")) {
             return;
         }
 
@@ -62,7 +61,8 @@ public final class DoubleClickModule {
         sendingFollowUp = true;
         try {
             client.gameMode.attack(client.player, target);
-            client.player.swing(InteractionHand.MAIN_HAND);
+            client.player.swing(InteractionHand.MAIN_HAND,
+                    client.player.getItemInHand(InteractionHand.MAIN_HAND).getAttackAnimation(), true);
         } finally {
             sendingFollowUp = false;
         }
