@@ -41,7 +41,7 @@ final class PhoneGameModule {
 
     private static KeyMapping key(String translation, int glfwKey) {
         return KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                translation, InputConstants.Type.KEYBOARD, glfwKey, KeyMapping.Category.MISC));
+                translation, InputTypeCompat.keyboard(), glfwKey, KeyMapping.Category.MISC));
     }
 
     static void tickStart(Minecraft client) {
