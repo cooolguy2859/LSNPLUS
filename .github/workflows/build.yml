@@ -1,4 +1,4 @@
-name: Build LSN+
+name: Build LSN+ 1.21.11
 
 on:
   push:
@@ -14,19 +14,19 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Set up JDK 25
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.6.0'
+          gradle-version: '9.2.1'
       - name: Build
         run: gradle --no-daemon build
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: LSNPlus-build
+          name: LSNPlus-1.21.11-build
           path: build/libs/*.jar
