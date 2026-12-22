@@ -49,9 +49,9 @@ public final class LSNPlusClient implements ClientModInitializer {
         CannonLinesModule.initialize();
 
         toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.toggle_hud", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
+                "key.lsnplus.toggle_hud", InputTypeCompat.keyboard(), InputConstants.KEY_K, KeyMapping.Category.MISC));
         cyclePriority = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.cycle_priority", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, KeyMapping.Category.MISC));
+                "key.lsnplus.cycle_priority", InputTypeCompat.keyboard(), InputConstants.KEY_J, KeyMapping.Category.MISC));
 
         ClientTickEvents.START_CLIENT_TICK.register(PhoneGameModule::tickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
