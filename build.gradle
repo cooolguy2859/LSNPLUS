@@ -18,9 +18,9 @@ repositories {
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     mappings "net.fabricmc:yarn:1.21.11+build.6:v2"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
 }
 
 
@@ -50,6 +50,29 @@ tasks.register("downloadMendIq") {
 }
 
 processResources.dependsOn(tasks.named("downloadMendIq"))
+tasks.register("downloadHotbarRepeat") {
+    def nestedJar = layout.buildDirectory.file("generated/mend-iq-resources/META-INF/jars/hotbar-repeat-fix-1.0.5.jar")
+    outputs.file(nestedJar)
+    doLast {
+        File destination = nestedJar.get().asFile
+        destination.parentFile.mkdirs()
+        URL source = new URL("https://raw.githubusercontent.com/disprovengit/hotbar-repeat-fix/main/downloads/hotbar-repeat-fix-1.0.5%2B1.21.11.jar")
+        source.openConnection().with {
+            connectTimeout = 20000
+            readTimeout = 45000
+            inputStream.withCloseable { input ->
+                destination.withOutputStream { output -> output << input }
+            }
+        }
+        if (destination.length() < 30000) {
+            throw new GradleException("Hotbar Repeat Fix download looks incomplete: " + destination.length() + " bytes")
+        }
+    }
+}
+
+processResources.dependsOn(tasks.named("downloadHotbarRepeat"))
+tasks.matching { it.name == "sourcesJar" }.configureEach { dependsOn(tasks.named("downloadHotbarRepeat")) }
+
 tasks.matching { it.name == "sourcesJar" }.configureEach { dependsOn(tasks.named("downloadMendIq")) }
 
 processResources {
