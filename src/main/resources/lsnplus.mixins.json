@@ -1,7 +1,0 @@
-{
-  "required": true,
-  "package": "net.lifesteal.lsnplus.mixin",
-  "compatibilityLevel": "JAVA_21",
-  "client": [],
-  "injectors": { "defaultRequire": 1 }
-}
