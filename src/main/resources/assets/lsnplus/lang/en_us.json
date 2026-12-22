@@ -1,0 +1,14 @@
+{
+  "key.lsnplus.toggle_hud": "Toggle Smart Mending HUD",
+  "key.lsnplus.cycle_priority": "Cycle armor repair priority",
+  "key.lsnplus.phone_game": "Open phone mini-game",
+  "key.lsnplus.phone_left": "Phone game: move left",
+  "key.lsnplus.phone_right": "Phone game: move right",
+  "key.lsnplus.phone_down": "Phone game: soft drop",
+  "key.lsnplus.phone_rotate": "Phone game: rotate",
+  "key.lsnplus.phone_drop": "Phone game: hard drop",
+  "key.lsnplus.phone_restart": "Phone game: restart",
+  "key.lsnplus.distance_ping": "CannonLines: place distance ping",
+  "key.lsnplus.mark_enemy": "CannonLines: mark player",
+  "key.lsnplus.double_click_assist": "Double Click timing cue"
+}
