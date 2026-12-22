@@ -5,13 +5,15 @@ import com.google.gson.GsonBuilder;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
 
 import java.io.Reader;
 import java.io.Writer;
+import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
-/** Main LSN+ initializer and the single master enable switch. */
+/** Main LSN+ initializer and its single master enable switch. */
 public final class LSNPlusClient implements ClientModInitializer {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("lsnplus.json");
@@ -28,14 +30,12 @@ public final class LSNPlusClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(PhoneGameModule::tickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             tickCount++;
-            if (!config.enabled) {
-                setMendIqEnabled(false);
-                return;
-            }
+            if (!config.enabled) return;
             PhoneGameModule.tickEnd(client);
             SharedCommunityClient.tick(client, tickCount);
             CannonLinesModule.tick(client, tickCount);
         });
+        applyNestedModuleSwitches(config.enabled);
     }
 
     public static boolean isEnabled() {
@@ -45,20 +45,25 @@ public final class LSNPlusClient implements ClientModInitializer {
     public static void setEnabled(boolean enabled) {
         if (config.enabled != enabled) {
             config.enabled = enabled;
-            HotbarRepeatConfig.onMasterToggle();
+            saveConfig();
         }
-        setMendIqEnabled(enabled);
-        saveConfig();
+        applyNestedModuleSwitches(enabled);
     }
 
-    private static void setMendIqEnabled(boolean enabled) {
+    private static void applyNestedModuleSwitches(boolean enabled) {
+        invokeStatic("dev.mendinginfo.MendingInfoClient", "setEnabled", boolean.class, enabled);
+        invokeStatic("dev.hotbarrepeatfix.RepeatConfig", "setBacklog", boolean.class, enabled);
+        invokeStatic("dev.hotbarrepeatfix.RepeatConfig", "setSwaps", boolean.class, enabled);
+    }
+
+    private static void invokeStatic(String className, String methodName, Class<?> parameter, boolean value) {
         try {
-            Class<?> type = Class.forName("dev.mendinginfo.MendingInfoClient");
-            var method = type.getDeclaredMethod("setEnabled", boolean.class);
+            Class<?> type = Class.forName(className);
+            Method method = type.getDeclaredMethod(methodName, parameter);
             method.setAccessible(true);
-            method.invoke(null, enabled);
+            method.invoke(null, value);
         } catch (ReflectiveOperationException | LinkageError ignored) {
-            // Mend IQ is nested into release builds. Keep LSN+ usable if it is unavailable.
+            // Nested component is optional at development time; the packaged release contains it.
         }
     }
 
