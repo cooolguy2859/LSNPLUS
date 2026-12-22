@@ -28,7 +28,7 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 | S | Soft drop |
 | Space | Hard drop |
 | R | Restart the mini-game |
-| H / J | Toggle Smart Mending HUD / cycle repair priority |
+| K / J | Toggle Smart Mending HUD / cycle repair priority |
 
 Keybinds can be changed in Minecraft's Controls settings.
 
