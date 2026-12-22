@@ -4,7 +4,7 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 
 ## Included modules
 
-- **Smart Mending** — armor durability, Mending status, estimated XP-bottle needs, bottle inventory count, and repair priority.
+- **Mend IQ 1.6.0** — full armor-order planning, XP bottle allocation, durability colors, inventory estimates, HUD positioning and settings. Bundled inside the LSN+ JAR.
 - **CannonLines** — 64-block visual trails behind nearby slime cannon entities, updated as the entity rotates and moves.
 - **Auto Double Click (ported from DoubleClick 1.0.1)** — when an axe attack targets a living entity actively blocking with an offhand shield, queues one extra normal attack two client ticks later. No keybind is used.
 - **Distance Ping** — place a local visual marker at the block you're looking at with **V**. It expires automatically.
@@ -40,6 +40,8 @@ Keybinds can be changed in Minecraft's Controls settings.
 - `/lsnenemy add <player>`, `/lsnenemy remove <player>`, `/lsnenemy list` — manage the shared enemy list.
 
 ## Global services
+
+The Mend IQ 1.6.0 client is bundled as a nested component, so only the LSN+ JAR needs to be placed in `mods/`. The LSN+ master switch also disables Mend IQ.
 
 The Worker and D1 database source are in `backend/`. Deploy the Worker, create the D1 database and apply `backend/schema.sql`, then set the Worker URL in `config/lsnplus.json`. Global chat and the shared enemy list will not sync until this online service is deployed and configured.
 
