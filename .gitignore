@@ -1,0 +1,11 @@
+.gradle/
+build/
+run/
+out/
+.idea/
+.vscode/
+*.iml
+.DS_Store
+backend/.dev.vars
+backend/node_modules/
+backend/.wrangler/
