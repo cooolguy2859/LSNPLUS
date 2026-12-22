@@ -42,7 +42,7 @@ Keybinds can be changed in Minecraft's Controls settings.
 
 The Worker and D1 database source are in `backend/`. Deploy the Worker, create the D1 database and apply `backend/schema.sql`, then set the Worker URL in `config/lsnplus.json`. Global chat and the shared enemy list will not sync until this online service is deployed and configured.
 
-Local CannonLines trails, distance pings, Auto Double Click, Smart Mending, Hotbar Repeat Fix and the phone mini-game do not need the backend.
+Local CannonLines trails, distance pings, Smart Mending, Hotbar Repeat Fix and the phone mini-game do not need the backend.
 
 ## Build
 
@@ -62,4 +62,4 @@ The JAR will be in `build/libs/`. GitHub Actions runs the same build on every pu
 
 ## Status
 
-The current source compiles on GitHub Actions as of the build before the latest CannonLines, Double Click and Hotbar Repeat Fix additions. Those latest additions have their own build checks running and still need a Minecraft 26.3 in-game test. The successful compile is not the same as a complete gameplay test.
+The project is built by GitHub Actions on every push. A successful compile does not replace an in-game test on Minecraft 26.3.
