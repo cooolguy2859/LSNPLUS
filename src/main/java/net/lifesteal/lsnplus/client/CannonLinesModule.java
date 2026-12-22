@@ -42,7 +42,7 @@ final class CannonLinesModule {
     static void initialize() {
         loadEnemies();
         pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.distance_ping", InputConstants.Type.KEYBOARD,
+                "key.lsnplus.distance_ping", InputConstants.Type.KEYSYM,
                 InputConstants.KEY_V, KeyMapping.Category.MISC));
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
