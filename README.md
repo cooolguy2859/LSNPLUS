@@ -6,9 +6,8 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 
 - **Smart Mending** — armor durability, Mending status, estimated XP-bottle needs, bottle inventory count, and repair priority.
 - **CannonLines** — 64-block visual trails behind nearby slime cannon entities, updated as the entity rotates and moves.
-- **Enemy Highlight** — mark a player locally with **H**, toggle the mark off by pressing H while looking at the same player.
-- **Distance Ping** — place a local visual marker at the block you're looking at with **1**. It expires automatically.
-- **Double Click assistant** — press **G** while holding an axe and shield for the short timing/audio cue. It does not generate clicks or attacks.
+- **Distance Ping** — place a local visual marker at the block you're looking at with **V**. It expires automatically.
+- **Auto Double Click** — press **G** while holding an axe and shield. LSN+ sends two normal Minecraft attack inputs, three client ticks apart.
 - **Phone mini-game** — local Tetris-style game using **WASD**, opened with **P**. Calls, FaceTime, camera/screenshot, browser and unrelated phone apps are excluded.
 - **Hotbar Repeat Fix** — coalesces queued hotbar key-repeat events and restores the held hotbar slot after quick taps/swaps. It follows the single master LSN+ switch.
 - **Global group chat** — persistent messages and reply references shared across LSN+ installations.
@@ -19,9 +18,8 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 
 | Key | Feature |
 |---|---|
-| H | Mark/unmark the player you're looking at |
 | V | Place a distance ping |
-| G | Double Click timing cue (axe + shield) |
+| G | Automatically double-click (axe + shield) |
 | P | Open/close the phone mini-game |
 | A / D | Move the game piece |
 | W | Rotate |
@@ -46,7 +44,7 @@ Keybinds can be changed in Minecraft's Controls settings.
 
 The Worker and D1 database source are in `backend/`. Deploy the Worker, create the D1 database and apply `backend/schema.sql`, then set the Worker URL in `config/lsnplus.json`. Global chat and the shared enemy list will not sync until this online service is deployed and configured.
 
-Local CannonLines trails, enemy highlighting, distance pings, Double Click, Smart Mending, Hotbar Repeat Fix and the phone mini-game do not need the backend.
+Local CannonLines trails, distance pings, Auto Double Click, Smart Mending, Hotbar Repeat Fix and the phone mini-game do not need the backend.
 
 ## Build
 
