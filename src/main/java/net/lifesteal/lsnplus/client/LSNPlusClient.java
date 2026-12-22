@@ -46,6 +46,8 @@ public final class LSNPlusClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         loadConfig();
+        PhoneGameModule.initialize();
+        SharedCommunityClient.initialize();
 
         toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lsnplus.toggle_hud", InputConstants.Type.KEYSYM, InputConstants.KEY_H, KeyMapping.Category.MISC));
@@ -104,7 +106,7 @@ public final class LSNPlusClient implements ClientModInitializer {
 
     private static void renderHud(GuiGraphicsExtractor graphics) {
         Minecraft mc = Minecraft.getInstance();
-        if (!config.enabled || !config.showMendingHud || mc.player == null || mc.gui.getGuiTicks() < 0) return;
+        if (!config.enabled || !config.showMendingHud || mc.player == null || mc.gui.hud.isHidden()) return;
 
         List<ArmorInfo> armor = getArmorInfo(mc);
         int x = config.x;
@@ -161,9 +163,7 @@ public final class LSNPlusClient implements ClientModInitializer {
         return count;
     }
 
-    public static boolean isEnabled() {
-        return config.enabled;
-    }
+    public static boolean isEnabled() { return config.enabled; }
 
     public static void setEnabled(boolean enabled) {
         config.enabled = enabled;
@@ -189,12 +189,8 @@ public final class LSNPlusClient implements ClientModInitializer {
     private static void saveConfig() {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
-            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
-                GSON.toJson(config, writer);
-            }
-        } catch (Exception ignored) {
-            // Configuration failure should not crash the client.
-        }
+            try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) { GSON.toJson(config, writer); }
+        } catch (Exception ignored) { }
     }
 
     private record ArmorInfo(String name, int slotIndex, boolean hasItem, boolean mending,
