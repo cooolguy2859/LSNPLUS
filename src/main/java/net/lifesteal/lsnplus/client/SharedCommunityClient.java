@@ -33,12 +33,12 @@ final class SharedCommunityClient {
         if(commandsRegistered)return;commandsRegistered=true;
         ClientCommandRegistrationCallback.EVENT.register((dispatcher,registryAccess)->{
             dispatcher.register(ClientCommandManager.literal("lsnchat")
-                .then(ClientCommandManager.literal("history").executes(ctx->{lastMessageId=0;saveLastId();pollChat(MinecraftClient.getInstance());ctx.getSource().sendFeedback(()->Text.literal("Loading recent LSN+ global chat..."));return 1;}))
+                .then(ClientCommandManager.literal("history").executes(ctx->{lastMessageId=0;saveLastId();pollChat(MinecraftClient.getInstance());ctx.getSource().sendFeedback(Text.literal("Loading recent LSN+ global chat..."));return 1;}))
                 .then(ClientCommandManager.literal("reply").then(ClientCommandManager.argument("id",IntegerArgumentType.integer(1))
                     .then(ClientCommandManager.argument("message",StringArgumentType.greedyString()).executes(ctx->{sendChat(MinecraftClient.getInstance(),StringArgumentType.getString(ctx,"message"),IntegerArgumentType.getInteger(ctx,"id"));return 1;}))))
                 .then(ClientCommandManager.argument("message",StringArgumentType.greedyString()).executes(ctx->{sendChat(MinecraftClient.getInstance(),StringArgumentType.getString(ctx,"message"),0);return 1;})));
             dispatcher.register(ClientCommandManager.literal("lsnenemy")
-                .then(ClientCommandManager.literal("list").executes(ctx->{ctx.getSource().sendFeedback(()->Text.literal(ENEMIES.isEmpty()?"The shared LSN+ enemy list is empty.":"Shared enemies: "+String.join(", ",ENEMIES)));return 1;}))
+                .then(ClientCommandManager.literal("list").executes(ctx->{ctx.getSource().sendFeedback(Text.literal(ENEMIES.isEmpty()?"The shared LSN+ enemy list is empty.":"Shared enemies: "+String.join(", ",ENEMIES)));return 1;}))
                 .then(ClientCommandManager.literal("add").then(ClientCommandManager.argument("player",StringArgumentType.word()).executes(ctx->{updateEnemy(MinecraftClient.getInstance(),"add",StringArgumentType.getString(ctx,"player"));return 1;})))
                 .then(ClientCommandManager.literal("remove").then(ClientCommandManager.argument("player",StringArgumentType.word()).executes(ctx->{updateEnemy(MinecraftClient.getInstance(),"remove",StringArgumentType.getString(ctx,"player"));return 1;}))));
         });
