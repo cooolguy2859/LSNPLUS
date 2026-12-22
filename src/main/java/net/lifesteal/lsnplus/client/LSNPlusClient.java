@@ -50,7 +50,7 @@ public final class LSNPlusClient implements ClientModInitializer {
         DoubleClickModule.initialize();
 
         toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.toggle_hud", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, KeyMapping.Category.MISC));
+                "key.lsnplus.toggle_hud", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
         cyclePriority = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lsnplus.cycle_priority", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, KeyMapping.Category.MISC));
 
