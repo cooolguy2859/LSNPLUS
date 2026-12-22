@@ -1,14 +1,7 @@
 {
   "required": true,
   "package": "net.lifesteal.lsnplus.mixin",
-  "compatibilityLevel": "JAVA_25",
-  "client": [
-    "KeyMappingMixin",
-    "KeyboardHandlerMixin",
-    "MinecraftDoubleClickMixin",
-    "MinecraftAttackInvoker"
-  ],
-  "injectors": {
-    "defaultRequire": 1
-  }
+  "compatibilityLevel": "JAVA_21",
+  "client": [],
+  "injectors": { "defaultRequire": 1 }
 }
