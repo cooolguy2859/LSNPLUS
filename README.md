@@ -20,7 +20,7 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 | Key | Feature |
 |---|---|
 | H | Mark/unmark the player you're looking at |
-| 1 | Place a distance ping |
+| V | Place a distance ping |
 | G | Double Click timing cue (axe + shield) |
 | P | Open/close the phone mini-game |
 | A / D | Move the game piece |
