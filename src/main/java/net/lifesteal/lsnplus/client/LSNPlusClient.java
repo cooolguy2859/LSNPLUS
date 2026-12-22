@@ -47,7 +47,6 @@ public final class LSNPlusClient implements ClientModInitializer {
         PhoneGameModule.initialize();
         SharedCommunityClient.initialize();
         CannonLinesModule.initialize();
-        DoubleClickModule.initialize();
 
         toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lsnplus.toggle_hud", InputConstants.Type.KEYBOARD, InputConstants.KEY_K, KeyMapping.Category.MISC));
@@ -73,7 +72,6 @@ public final class LSNPlusClient implements ClientModInitializer {
                 PhoneGameModule.tickEnd(client);
                 SharedCommunityClient.tick(client, tickCount);
                 CannonLinesModule.tick(client, tickCount);
-                DoubleClickModule.tick(client);
             }
         });
 
