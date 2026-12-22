@@ -4,12 +4,18 @@
   "version": "${version}",
   "name": "LSN+",
   "description": "Combined Lifesteal.net Fabric client mod.",
-  "authors": ["LSN+ Team"],
+  "authors": [
+    "LSN+ Team"
+  ],
   "license": "MIT",
   "environment": "client",
   "entrypoints": {
-    "client": ["net.lifesteal.lsnplus.client.LSNPlusClient"],
-    "modmenu": ["net.lifesteal.lsnplus.client.LSNPlusModMenu"]
+    "client": [
+      "net.lifesteal.lsnplus.client.LSNPlusClient"
+    ],
+    "modmenu": [
+      "net.lifesteal.lsnplus.client.LSNPlusModMenu"
+    ]
   },
   "depends": {
     "fabricloader": ">=0.19.5",
@@ -19,5 +25,8 @@
   },
   "suggests": {
     "modmenu": ">=21.0.3"
-  }
+  },
+  "mixins": [
+    "lsnplus.mixins.json"
+  ]
 }
