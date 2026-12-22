@@ -17,8 +17,6 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import java.io.Reader;
@@ -34,8 +32,6 @@ public final class LSNPlusClient implements ClientModInitializer {
     private static Config config = new Config();
     private static KeyMapping toggleHud;
     private static KeyMapping cyclePriority;
-    private static KeyMapping doubleClickAssist;
-    private static long doubleClickCueUntil;
     private static int tickCount;
 
     private static final EquipmentSlot[] ARMOR_SLOTS = {
@@ -53,17 +49,15 @@ public final class LSNPlusClient implements ClientModInitializer {
                 "key.lsnplus.toggle_hud", InputConstants.Type.KEYSYM, InputConstants.KEY_H, KeyMapping.Category.MISC));
         cyclePriority = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lsnplus.cycle_priority", InputConstants.Type.KEYSYM, InputConstants.KEY_J, KeyMapping.Category.MISC));
-        doubleClickAssist = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.double_click_assist", InputConstants.Type.KEYSYM, InputConstants.KEY_G, KeyMapping.Category.MISC));
 
         ClientTickEvents.START_CLIENT_TICK.register(PhoneGameModule::tickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             tickCount++;
-
             while (toggleHud.consumeClick()) {
-                setEnabled(!config.enabled);
+                config.showMendingHud = !config.showMendingHud;
+                saveConfig();
                 if (client.player != null) client.player.displayClientMessage(
-                        Component.literal("LSN+ " + (config.enabled ? "enabled" : "disabled")), true);
+                        Component.literal("Smart Mending HUD: " + (config.showMendingHud ? "ON" : "OFF")), true);
             }
             while (cyclePriority.consumeClick()) {
                 config.priority = (config.priority + 1) % 4;
@@ -71,12 +65,7 @@ public final class LSNPlusClient implements ClientModInitializer {
                 if (client.player != null) client.player.displayClientMessage(
                         Component.literal("LSN+ priority: " + ARMOR_NAMES[config.priority]), true);
             }
-            while (doubleClickAssist.consumeClick()) {
-                runDoubleClickCue(client);
-            }
-
             if (config.enabled) {
-                CannonTrailModule.tick(client, tickCount);
                 PhoneGameModule.tickEnd(client);
                 SharedCommunityClient.tick(client, tickCount);
             }
@@ -85,23 +74,6 @@ public final class LSNPlusClient implements ClientModInitializer {
         HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath("lsnplus", "smart_mending"),
                 LSNPlusClient::renderHud);
-    }
-
-    private static void runDoubleClickCue(Minecraft client) {
-        if (!config.enabled || client.player == null) return;
-        ItemStack mainHand = client.player.getMainHandItem();
-        ItemStack offHand = client.player.getOffhandItem();
-        boolean axe = mainHand.getItem() instanceof net.minecraft.world.item.AxeItem;
-        boolean shield = offHand.is(Items.SHIELD);
-        if (axe && shield) {
-            doubleClickCueUntil = System.currentTimeMillis() + 450L;
-            client.player.displayClientMessage(Component.literal(
-                    "LSN+ Double Click: timing cue ready — perform your follow-up manually."), true);
-            client.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.45F, 1.7F);
-        } else {
-            client.player.displayClientMessage(Component.literal(
-                    "Double Click requires an axe in your main hand and a shield in your offhand."), true);
-        }
     }
 
     private static void renderHud(GuiGraphicsExtractor graphics) {
@@ -133,12 +105,6 @@ public final class LSNPlusClient implements ClientModInitializer {
                 .mapToInt(a -> a.bottles).sum();
         graphics.text(mc.font, Component.literal("XP bottles: " + bottles + " | Est. total: " + total),
                 x + 7, lineY + 2, config.accentTextColor, true);
-
-        if (System.currentTimeMillis() < doubleClickCueUntil) {
-            graphics.fill(x, y + height + 4, x + width, y + height + 22, 0xD92A6B52);
-            graphics.text(mc.font, Component.literal("DOUBLE CLICK TIMING CUE"),
-                    x + 7, y + height + 9, 0xFFFFFFFF, true);
-        }
     }
 
     private static List<ArmorInfo> getArmorInfo(Minecraft mc) {
@@ -189,6 +155,7 @@ public final class LSNPlusClient implements ClientModInitializer {
     private static void saveConfig() {
         try {
             Files.createDirectories(CONFIG_PATH.getParent());
+            if (Files.exists(CONFIG_PATH.getParent()) == false) Files.createDirectories(CONFIG_PATH.getParent());
             try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) { GSON.toJson(config, writer); }
         } catch (Exception ignored) { }
     }
