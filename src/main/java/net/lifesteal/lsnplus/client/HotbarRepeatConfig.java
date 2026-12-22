@@ -2,7 +2,6 @@ package net.lifesteal.lsnplus.client;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.KeyMapping;
-import net.lifesteal.lsnplus.mixin.HotbarRepeat;
 
 /** Hotbar behavior follows the one master LSN+ switch. */
 public final class HotbarRepeatConfig {
