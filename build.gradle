@@ -49,7 +49,7 @@ tasks.register("downloadMendIq") {
 }
 
 processResources.dependsOn(tasks.named("downloadMendIq"))
-tasks.named("sourcesJar").configure { dependsOn(tasks.named("downloadMendIq")) }
+tasks.matching { it.name == "sourcesJar" }.configureEach { dependsOn(tasks.named("downloadMendIq")) }
 
 processResources {
     inputs.property "version", project.version
