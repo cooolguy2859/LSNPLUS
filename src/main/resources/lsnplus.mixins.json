@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "package": "net.lifesteal.lsnplus.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "KeyMappingMixin",
+    "KeyboardHandlerMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
