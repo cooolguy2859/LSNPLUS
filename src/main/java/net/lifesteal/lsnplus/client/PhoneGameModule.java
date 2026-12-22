@@ -7,10 +7,10 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -26,13 +26,13 @@ final class PhoneGameModule {
     private PhoneGameModule() { }
 
     static void initialize() {
-        openKey = key("key.lsnplus.phone_game", GLFW.GLFW_KEY_P);
-        leftKey = key("key.lsnplus.phone_left", GLFW.GLFW_KEY_A);
-        rightKey = key("key.lsnplus.phone_right", GLFW.GLFW_KEY_D);
-        downKey = key("key.lsnplus.phone_down", GLFW.GLFW_KEY_S);
-        rotateKey = key("key.lsnplus.phone_rotate", GLFW.GLFW_KEY_W);
-        dropKey = key("key.lsnplus.phone_drop", GLFW.GLFW_KEY_SPACE);
-        resetKey = key("key.lsnplus.phone_restart", GLFW.GLFW_KEY_R);
+        openKey = key("key.lsnplus.phone_game", InputConstants.KEY_P);
+        leftKey = key("key.lsnplus.phone_left", InputConstants.KEY_A);
+        rightKey = key("key.lsnplus.phone_right", InputConstants.KEY_D);
+        downKey = key("key.lsnplus.phone_down", InputConstants.KEY_S);
+        rotateKey = key("key.lsnplus.phone_rotate", InputConstants.KEY_W);
+        dropKey = key("key.lsnplus.phone_drop", InputConstants.KEY_SPACE);
+        resetKey = key("key.lsnplus.phone_restart", InputConstants.KEY_R);
 
         HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
                 Identifier.fromNamespaceAndPath("lsnplus", "phone_game"),
@@ -41,7 +41,7 @@ final class PhoneGameModule {
 
     private static KeyMapping key(String translation, int glfwKey) {
         return KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                translation, InputConstants.Type.KEYSYM, glfwKey, KeyMapping.Category.MISC));
+                translation, InputConstants.Type.KEYBOARD, glfwKey, KeyMapping.Category.MISC));
     }
 
     static void tickStart(Minecraft client) {
@@ -60,9 +60,9 @@ final class PhoneGameModule {
         while (openKey.consumeClick()) {
             open = !open;
             repeatTicks = 0;
-            if (client.player != null) client.player.displayClientMessage(
+            if (client.player != null) client.player.sendOverlayMessage(
                     Component.literal(open ? "LSN+ Phone Game opened — WASD to play, P to close."
-                            : "LSN+ Phone Game closed."), true);
+                            : "LSN+ Phone Game closed."));
         }
         if (!open || !LSNPlusClient.isEnabled()) return;
 
@@ -79,7 +79,7 @@ final class PhoneGameModule {
         game.tick();
     }
 
-    private static void render(GuiGraphicsExtractor graphics) {
+    private static void render(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (!open || !LSNPlusClient.isEnabled() || mc.player == null) return;
 

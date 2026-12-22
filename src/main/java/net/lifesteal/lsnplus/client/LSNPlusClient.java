@@ -10,6 +10,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -46,9 +48,9 @@ public final class LSNPlusClient implements ClientModInitializer {
         SharedCommunityClient.initialize();
 
         toggleHud = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.toggle_hud", InputConstants.Type.KEYSYM, InputConstants.KEY_H, KeyMapping.Category.MISC));
+                "key.lsnplus.toggle_hud", InputConstants.Type.KEYBOARD, InputConstants.KEY_H, KeyMapping.Category.MISC));
         cyclePriority = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.cycle_priority", InputConstants.Type.KEYSYM, InputConstants.KEY_J, KeyMapping.Category.MISC));
+                "key.lsnplus.cycle_priority", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, KeyMapping.Category.MISC));
 
         ClientTickEvents.START_CLIENT_TICK.register(PhoneGameModule::tickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -56,14 +58,14 @@ public final class LSNPlusClient implements ClientModInitializer {
             while (toggleHud.consumeClick()) {
                 config.showMendingHud = !config.showMendingHud;
                 saveConfig();
-                if (client.player != null) client.player.displayClientMessage(
-                        Component.literal("Smart Mending HUD: " + (config.showMendingHud ? "ON" : "OFF")), true);
+                if (client.player != null) client.player.sendOverlayMessage(
+                        Component.literal("Smart Mending HUD: " + (config.showMendingHud ? "ON" : "OFF")));
             }
             while (cyclePriority.consumeClick()) {
                 config.priority = (config.priority + 1) % 4;
                 saveConfig();
-                if (client.player != null) client.player.displayClientMessage(
-                        Component.literal("LSN+ priority: " + ARMOR_NAMES[config.priority]), true);
+                if (client.player != null) client.player.sendOverlayMessage(
+                        Component.literal("LSN+ priority: " + ARMOR_NAMES[config.priority]));
             }
             if (config.enabled) {
                 PhoneGameModule.tickEnd(client);
@@ -76,7 +78,7 @@ public final class LSNPlusClient implements ClientModInitializer {
                 LSNPlusClient::renderHud);
     }
 
-    private static void renderHud(GuiGraphicsExtractor graphics) {
+    private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
         Minecraft mc = Minecraft.getInstance();
         if (!config.enabled || !config.showMendingHud || mc.player == null || mc.gui.hud.isHidden()) return;
 
@@ -112,7 +114,8 @@ public final class LSNPlusClient implements ClientModInitializer {
         for (int i = 0; i < ARMOR_SLOTS.length; i++) {
             ItemStack stack = mc.player.getItemBySlot(ARMOR_SLOTS[i]);
             boolean hasItem = !stack.isEmpty();
-            boolean mending = hasItem && stack.getEnchantments().getLevel(Enchantments.MENDING) > 0;
+            var mendingHolder = mc.level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.MENDING);
+            boolean mending = hasItem && stack.getEnchantments().getLevel(mendingHolder) > 0;
             int missing = hasItem && stack.isDamageableItem() ? stack.getDamageValue() : 0;
             // Bottle of enchanting gives 3–11 XP (mean 7); Mending repairs 2 durability per XP.
             int bottles = mending && missing > 0 ? (int) Math.ceil(missing / 14.0) : 0;
@@ -123,7 +126,9 @@ public final class LSNPlusClient implements ClientModInitializer {
 
     private static int countBottles(Minecraft mc) {
         int count = 0;
-        for (ItemStack stack : mc.player.getInventory().items) {
+        var inventory = mc.player.getInventory();
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
             if (stack.is(Items.EXPERIENCE_BOTTLE)) count += stack.getCount();
         }
         return count;

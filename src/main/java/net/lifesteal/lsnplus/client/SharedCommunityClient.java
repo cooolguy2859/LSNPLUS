@@ -111,12 +111,12 @@ final class SharedCommunityClient {
         if (client.player == null) return;
         String clean = message == null ? "" : message.trim();
         if (clean.isEmpty() || clean.length() > 500) {
-            client.player.displayClientMessage(Component.literal("Global chat messages must be 1–500 characters."), true);
+            client.player.sendOverlayMessage(Component.literal("Global chat messages must be 1–500 characters."));
             return;
         }
         if (baseUrl().isBlank()) {
-            client.player.displayClientMessage(Component.literal(
-                    "Global chat is not configured yet. Add your Worker URL to config/lsnplus.json."), true);
+            client.player.sendOverlayMessage(Component.literal(
+                    "Global chat is not configured yet. Add your Worker URL to config/lsnplus.json."));
             return;
         }
 
@@ -133,12 +133,12 @@ final class SharedCommunityClient {
         if (client.player == null) return;
         String clean = name == null ? "" : name.trim();
         if (!clean.matches("[A-Za-z0-9_]{1,16}")) {
-            client.player.displayClientMessage(Component.literal("Enter a valid Minecraft player name."), true);
+            client.player.sendOverlayMessage(Component.literal("Enter a valid Minecraft player name."));
             return;
         }
         if (baseUrl().isBlank()) {
-            client.player.displayClientMessage(Component.literal(
-                    "Shared enemies are not configured. Add the Worker URL to config/lsnplus.json."), true);
+            client.player.sendOverlayMessage(Component.literal(
+                    "Shared enemies are not configured. Add the Worker URL to config/lsnplus.json."));
             return;
         }
         JsonObject body = new JsonObject();
@@ -171,8 +171,8 @@ final class SharedCommunityClient {
                     lastMessageId = Math.max(lastMessageId, id);
                     String prefix = replyTo > 0 ? "[LSN Global ↪ #" + replyTo + "] " : "[LSN Global] ";
                     client.execute(() -> {
-                        if (client.player != null) client.player.displayClientMessage(
-                                Component.literal(prefix + name + ": " + body), false);
+                        if (client.player != null) client.player.sendSystemMessage(
+                                Component.literal(prefix + name + ": " + body));
                     });
                 }
                 saveLastId();
@@ -209,11 +209,11 @@ final class SharedCommunityClient {
             client.execute(() -> {
                 if (client.player == null) return;
                 if (error == null && response != null && response.statusCode() >= 200 && response.statusCode() < 300) {
-                    client.player.displayClientMessage(Component.literal(success), true);
+                    client.player.sendOverlayMessage(Component.literal(success));
                     if (!isChat) pollEnemies(client);
                 } else {
                     String reason = response == null ? "network error" : "service returned HTTP " + response.statusCode();
-                    client.player.displayClientMessage(Component.literal("LSN+ online service unavailable (" + reason + ")."), true);
+                    client.player.sendOverlayMessage(Component.literal("LSN+ online service unavailable (" + reason + ")."));
                 }
             });
         });

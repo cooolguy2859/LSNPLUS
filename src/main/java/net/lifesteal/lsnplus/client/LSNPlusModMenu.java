@@ -33,7 +33,7 @@ public final class LSNPlusModMenu implements ModMenuApi {
             }).bounds(x, y, width, 26).build());
 
             this.addRenderableWidget(Button.builder(Component.translatable("gui.done"),
-                    button -> this.minecraft.setScreen(parent))
+                    button -> this.minecraft.gui.setScreen(parent))
                     .bounds(x, y + 36, width, 20).build());
         }
 
