@@ -18,7 +18,7 @@
     ]
   },
   "depends": {
-    "fabricloader": ">=0.18.4",
+    "fabricloader": ">=0.19.3",
     "minecraft": "1.21.11",
     "java": ">=21",
     "fabric-api": "*"
@@ -32,6 +32,9 @@
   "jars": [
     {
       "file": "META-INF/jars/mend-iq-1.6.0.jar"
+    },
+    {
+      "file": "META-INF/jars/hotbar-repeat-fix-1.0.5.jar"
     }
   ]
 }
