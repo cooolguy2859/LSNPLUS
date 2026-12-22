@@ -30,12 +30,14 @@ public final class LSNPlusClient implements ClientModInitializer {
         ClientTickEvents.START_CLIENT_TICK.register(PhoneGameModule::tickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             tickCount++;
-            if (!config.enabled) return;
+            if (!config.enabled) {
+                applyNestedModuleSwitches(false);
+                return;
+            }
             PhoneGameModule.tickEnd(client);
             SharedCommunityClient.tick(client, tickCount);
             CannonLinesModule.tick(client, tickCount);
         });
-        applyNestedModuleSwitches(config.enabled);
     }
 
     public static boolean isEnabled() {
