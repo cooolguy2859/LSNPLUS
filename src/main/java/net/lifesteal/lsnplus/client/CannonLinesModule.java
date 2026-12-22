@@ -46,7 +46,7 @@ final class CannonLinesModule {
     static void initialize() {
         pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lsnplus.distance_ping", InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_1, KeyMapping.Category.MISC));
+                InputConstants.KEY_V, KeyMapping.Category.MISC));
         markKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lsnplus.mark_enemy", InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_H, KeyMapping.Category.MISC));
