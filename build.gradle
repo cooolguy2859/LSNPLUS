@@ -26,6 +26,34 @@ dependencies {
     compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
+
+def mendIqGameVersion = project.minecraft_version
+def mendIqResourceDir = layout.buildDirectory.dir("generated/mend-iq-resources")
+sourceSets.main.resources.srcDir(mendIqResourceDir)
+
+tasks.register("downloadMendIq") {
+    def nestedJar = layout.buildDirectory.file("generated/mend-iq-resources/META-INF/jars/mend-iq-1.6.0.jar")
+    outputs.file(nestedJar)
+    doLast {
+        File destination = nestedJar.get().asFile
+        destination.parentFile.mkdirs()
+        String versionPath = mendIqGameVersion.replace("+", "%2B")
+        URL source = new URL("https://raw.githubusercontent.com/disprovengit/mend-iq/main/downloads/mend-iq-1.6.0%2B" + versionPath + ".jar")
+        source.openConnection().with {
+            connectTimeout = 20000
+            readTimeout = 45000
+            inputStream.withCloseable { input ->
+                destination.withOutputStream { output -> output << input }
+            }
+        }
+        if (destination.length() < 30000) {
+            throw new GradleException("Mend IQ download looks incomplete: " + destination.length() + " bytes")
+        }
+    }
+}
+
+processResources.dependsOn(tasks.named("downloadMendIq"))
+
 processResources {
     inputs.property "version", project.version
     filesMatching("fabric.mod.json") {
