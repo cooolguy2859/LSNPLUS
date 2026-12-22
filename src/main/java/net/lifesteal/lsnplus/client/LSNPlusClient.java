@@ -141,7 +141,10 @@ public final class LSNPlusClient implements ClientModInitializer {
     public static boolean isEnabled() { return config.enabled; }
 
     public static void setEnabled(boolean enabled) {
-        config.enabled = enabled;
+        if (config.enabled != enabled) {
+            config.enabled = enabled;
+            HotbarRepeatConfig.onMasterToggle();
+        }
         saveConfig();
     }
 
