@@ -1,5 +1,6 @@
 package net.lifesteal.lsnplus.mixin;
 
+import net.lifesteal.lsnplus.client.HotbarRepeat;
 import net.lifesteal.lsnplus.client.HotbarRepeatConfig;
 import net.minecraft.client.KeyMapping;
 import org.spongepowered.asm.mixin.Mixin;
