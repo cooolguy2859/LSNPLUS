@@ -11,16 +11,16 @@ base {
 }
 
 repositories {
-    mavenCentral()
+    // Try the Mod Menu publisher before Maven Central to avoid transient Central rate limits.
     maven {
         name = "Terraformers"
         url = "https://maven.terraformersmc.com/releases/"
     }
+    mavenCentral()
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    // Minecraft 26.3 ships with unobfuscated Mojang names.
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
