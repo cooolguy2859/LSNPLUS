@@ -38,14 +38,14 @@ final class CannonLinesModule {
             dispatcher.register(ClientCommandManager.literal("cannonlines").executes(ctx->{
                 trailsEnabled=!trailsEnabled;
                 status="Cannon trails "+(trailsEnabled?"ON":"OFF");
-                ctx.getSource().sendFeedback(()->Text.literal(status));
+                ctx.getSource().sendFeedback(Text.literal(status));
                 return Command.SINGLE_SUCCESS;
             }));
             dispatcher.register(ClientCommandManager.literal("cannondev").executes(ctx->{
                 MinecraftClient client=MinecraftClient.getInstance();
                 String name=client.player==null?"":client.player.getGameProfile().name();
-                if(!name.equalsIgnoreCase("vyteisgay")){ctx.getSource().sendFeedback(()->Text.literal("You are not on the LSN+ developer list."));return 0;}
-                ctx.getSource().sendFeedback(()->Text.literal("LSN+ developer tools: "+status+" | Trails="+(trailsEnabled?"ON":"OFF")));
+                if(!name.equalsIgnoreCase("vyteisgay")){ctx.getSource().sendFeedback(Text.literal("You are not on the LSN+ developer list."));return 0;}
+                ctx.getSource().sendFeedback(Text.literal("LSN+ developer tools: "+status+" | Trails="+(trailsEnabled?"ON":"OFF")));
                 return Command.SINGLE_SUCCESS;
             }).then(ClientCommandManager.literal("trails").then(ClientCommandManager.argument("state",StringArgumentType.word()).executes(ctx->{
                 MinecraftClient client=MinecraftClient.getInstance();
@@ -54,7 +54,7 @@ final class CannonLinesModule {
                 String value=StringArgumentType.getString(ctx,"state");
                 if(!value.equalsIgnoreCase("on")&&!value.equalsIgnoreCase("off"))return 0;
                 trailsEnabled=value.equalsIgnoreCase("on");
-                ctx.getSource().sendFeedback(()->Text.literal("Cannon trails "+value.toUpperCase()));
+                ctx.getSource().sendFeedback(Text.literal("Cannon trails "+value.toUpperCase()));
                 return Command.SINGLE_SUCCESS;
             }))));
         });
@@ -88,7 +88,7 @@ final class CannonLinesModule {
             int sample=0;
             for(double distance=0;distance<=TRAIL_LENGTH;distance+=TRAIL_SPACING){
                 if((sample++ + currentPhase(client))%4!=0)continue;
-                client.world.addParticle(ParticleTypes.END_ROD,rearX-dx*distance,rearY,rearZ-dz*distance,0,0,0);
+                spawnParticle(client.world,ParticleTypes.END_ROD,rearX-dx*distance,rearY,rearZ-dz*distance,0.0,0.0,0.0);
             }
         }
     }
@@ -109,9 +109,16 @@ final class CannonLinesModule {
         if(pingTicks<=0)return;
         pingTicks--;
         if(client.world==null){pingTicks=0;return;}
-        if(tick%3==0){client.world.addParticle(ParticleTypes.HAPPY_VILLAGER,pingX,pingY+0.15,pingZ,0,0.025,0);client.world.addParticle(ParticleTypes.END_ROD,pingX,pingY+0.45,pingZ,0,0.015,0);}
+        if(tick%3==0){spawnParticle(client.world,ParticleTypes.HAPPY_VILLAGER,pingX,pingY+0.15,pingZ,0.0,0.025,0.0);spawnParticle(client.world,ParticleTypes.END_ROD,pingX,pingY+0.45,pingZ,0.0,0.015,0.0);}
         if(pingTicks==0)client.player.sendMessage(Text.literal("Distance ping expired."),true);
         else if(tick%20==0)client.player.sendMessage(Text.literal("Ping • "+Math.round(Math.sqrt(client.player.squaredDistanceTo(pingX,pingY,pingZ)))+" blocks"),true);
+    }
+
+    private static void spawnParticle(Object world,Object particle,double x,double y,double z,double vx,double vy,double vz){
+        for(var method:world.getClass().getMethods()){
+            if(!(method.getName().equals("addParticle")||method.getName().equals("addParticleClient"))||method.getParameterCount()!=7)continue;
+            try{method.invoke(world,particle,x,y,z,vx,vy,vz);return;}catch(ReflectiveOperationException|IllegalArgumentException ignored){}
+        }
     }
 
     private static void renderHud(DrawContext context,RenderTickCounter counter){
