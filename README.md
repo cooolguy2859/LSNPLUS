@@ -7,7 +7,6 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 - **Smart Mending** — armor durability, Mending status, estimated XP-bottle needs, bottle inventory count, and repair priority.
 - **CannonLines** — 64-block visual trails behind nearby slime cannon entities, updated as the entity rotates and moves.
 - **Distance Ping** — place a local visual marker at the block you're looking at with **V**. It expires automatically.
-- **Double Click assistant** — press **G** while holding an axe and shield for a short timing/audio cue. It does not generate clicks or attacks.
 - **Phone mini-game** — local Tetris-style game using **WASD**, opened with **P**. Calls, FaceTime, camera/screenshot, browser and unrelated phone apps are excluded.
 - **Hotbar Repeat Fix** — coalesces queued hotbar key-repeat events and restores the held hotbar slot after quick taps/swaps. It follows the single master LSN+ switch.
 - **Global group chat** — persistent messages and reply references shared across LSN+ installations.
@@ -19,7 +18,6 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 | Key | Feature |
 |---|---|
 | V | Place a distance ping |
-| G | Double Click timing cue (axe + shield) |
 | P | Open/close the phone mini-game |
 | A / D | Move the game piece |
 | W | Rotate |
