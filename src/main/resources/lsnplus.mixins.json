@@ -4,8 +4,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "KeyMappingMixin",
-    "KeyboardHandlerMixin",
-    "MultiPlayerGameModeMixin"
+    "KeyboardHandlerMixin"
   ],
   "injectors": {
     "defaultRequire": 1
