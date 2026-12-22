@@ -2,318 +2,127 @@ package net.lifesteal.lsnplus.client;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements;
-import net.minecraft.client.DeltaTracker;
-import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.util.InputUtil;
+import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.render.RenderTickCounter;
+import net.minecraft.entity.Entity;
+import net.minecraft.entity.mob.SlimeEntity;
+import net.minecraft.particle.ParticleTypes;
+import net.minecraft.text.Text;
+import net.minecraft.util.Identifier;
+import net.minecraft.util.hit.BlockHitResult;
+import net.minecraft.util.hit.HitResult;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-
-/**
- * Client-only CannonLines tools for Minecraft gameplay:
- * slime-trail visualization, local enemy highlight, and distance pings.
- */
 final class CannonLinesModule {
-    private static final double MAX_DISTANCE = 48.0;
-    private static final double TRAIL_LENGTH = 64.0;
-    private static final double TRAIL_SPACING = 0.45;
-    private static final int SCAN_TICKS = 2;
-    private static final int PING_LIFETIME = 200;
+    private static final double MAX_DISTANCE=48.0, TRAIL_LENGTH=64.0, TRAIL_SPACING=0.45;
+    private static final int PING_LIFETIME=200;
+    private static KeyBinding pingKey;
+    private static boolean trailsEnabled=true;
+    private static int tick, pingTicks;
+    private static double pingX,pingY,pingZ;
+    private static String status="Ready";
 
-    private static KeyMapping pingKey;
-    private static boolean trailsEnabled = true;
-    private static int tick;
-    private static double pingX, pingY, pingZ;
-    private static int pingTicks;
-    private static String status = "Ready";
+    private CannonLinesModule(){}
 
-    private CannonLinesModule() { }
-
-    static void initialize() {
-        pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.distance_ping", InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_V, KeyMapping.Category.MISC));
-
-        ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommands.literal("cannonlines").executes(context -> {
-                trailsEnabled = !trailsEnabled;
-                status = "Cannon trails " + (trailsEnabled ? "ON" : "OFF");
-                context.getSource().sendFeedback(Component.literal(status));
+    static void initialize(){
+        pingKey=KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.lsnplus.distance_ping",InputUtil.Type.KEYSYM,InputUtil.GLFW_KEY_V,KeyBinding.Category.MISC));
+        ClientCommandRegistrationCallback.EVENT.register((dispatcher,registryAccess)->{
+            dispatcher.register(ClientCommandManager.literal("cannonlines").executes(ctx->{
+                trailsEnabled=!trailsEnabled;
+                status="Cannon trails "+(trailsEnabled?"ON":"OFF");
+                ctx.getSource().sendFeedback(()->Text.literal(status));
                 return Command.SINGLE_SUCCESS;
             }));
-            dispatcher.register(ClientCommands.literal("cannondev")
-                    .executes(context -> {
-                        Minecraft client = Minecraft.getInstance();
-                        String name = client.player == null ? "" : client.player.getGameProfile().name();
-                        if (!name.equalsIgnoreCase("vyteisgay")) {
-                            context.getSource().sendFeedback(Component.literal("You are not on the LSN+ developer list."));
-                            return 0;
-                        }
-                        context.getSource().sendFeedback(Component.literal(
-                                "LSN+ developer tools: " + status + " | Trails=" + (trailsEnabled ? "ON" : "OFF")));
-                        return Command.SINGLE_SUCCESS;
-                    })
-                    .then(ClientCommands.literal("trails").then(ClientCommands.argument("state", StringArgumentType.word())
-                            .executes(context -> {
-                                Minecraft client = Minecraft.getInstance();
-                                String name = client.player == null ? "" : client.player.getGameProfile().name();
-                                if (!name.equalsIgnoreCase("vyteisgay")) return 0;
-                                String state = StringArgumentType.getString(context, "state");
-                                if (!state.equalsIgnoreCase("on") && !state.equalsIgnoreCase("off")) return 0;
-                                trailsEnabled = state.equalsIgnoreCase("on");
-                                context.getSource().sendFeedback(Component.literal("Cannon trails " + state.toUpperCase()));
-                                return Command.SINGLE_SUCCESS;
-                            }))));
+            dispatcher.register(ClientCommandManager.literal("cannondev").executes(ctx->{
+                MinecraftClient client=MinecraftClient.getInstance();
+                String name=client.player==null?"":client.player.getGameProfile().name();
+                if(!name.equalsIgnoreCase("vyteisgay")){ctx.getSource().sendFeedback(()->Text.literal("You are not on the LSN+ developer list."));return 0;}
+                ctx.getSource().sendFeedback(()->Text.literal("LSN+ developer tools: "+status+" | Trails="+(trailsEnabled?"ON":"OFF")));
+                return Command.SINGLE_SUCCESS;
+            }).then(ClientCommandManager.literal("trails").then(ClientCommandManager.argument("state",StringArgumentType.word()).executes(ctx->{
+                MinecraftClient client=MinecraftClient.getInstance();
+                String name=client.player==null?"":client.player.getGameProfile().name();
+                if(!name.equalsIgnoreCase("vyteisgay"))return 0;
+                String value=StringArgumentType.getString(ctx,"state");
+                if(!value.equalsIgnoreCase("on")&&!value.equalsIgnoreCase("off"))return 0;
+                trailsEnabled=value.equalsIgnoreCase("on");
+                ctx.getSource().sendFeedback(()->Text.literal("Cannon trails "+value.toUpperCase()));
+                return Command.SINGLE_SUCCESS;
+            }))));
         });
-
         HudElementRegistry.attachElementAfter(VanillaHudElements.HOTBAR,
-                Identifier.fromNamespaceAndPath("lsnplus", "cannonlines_hud"),
-                CannonLinesModule::renderHud);
+                Identifier.of("lsnplus","cannonlines_hud"),CannonLinesModule::renderHud);
     }
 
-    static void tick(Minecraft client, int currentTick) {
-        tick = currentTick;
-        if (!LSNPlusClient.isEnabled()) return;
-        if (client.player == null || getLevel(client) == null) {
-            pingTicks = 0;
-            return;
-        }
-
-        while (pingKey.consumeClick()) createPing(client);
-
+    static void tick(MinecraftClient client,int currentTick){
+        tick=currentTick;
+        if(!LSNPlusClient.isEnabled())return;
+        if(client.player==null||client.world==null){pingTicks=0;return;}
+        while(pingKey.wasPressed())createPing(client);
         updatePing(client);
-
-        if (trailsEnabled && currentTick % SCAN_TICKS == 0) renderSlimeTrails(client);
+        if(trailsEnabled&&currentTick%2==0)renderSlimeTrails(client);
     }
 
-    private static void renderSlimeTrails(Minecraft client) {
-        Object level = getLevel(client);
-        Object player = client.player;
-        if (level == null || player == null) return;
-
-        double playerX = number(player, "getX");
-        double playerY = number(player, "getY");
-        double playerZ = number(player, "getZ");
-
-        Iterable<?> entities = iterable(level, "entitiesForRendering", "getAllEntities");
-        if (entities == null) return;
-
-        int phase = (tick / SCAN_TICKS) % 4;
-        int entityIndex = 0;
-        for (Object entity : entities) {
-            if (entity == player || !isSlime(entity) || !bool(entity, "isAlive")) continue;
-            double ex = number(entity, "getX");
-            double ey = number(entity, "getY");
-            double ez = number(entity, "getZ");
-            double dxp = ex - playerX;
-            double dyp = ey - playerY;
-            double dzp = ez - playerZ;
-            if (dxp * dxp + dyp * dyp + dzp * dzp > MAX_DISTANCE * MAX_DISTANCE) continue;
-
-            Vec direction = viewVector(entity);
-            if (direction == null) continue;
-            double horizontal = Math.sqrt(direction.x * direction.x + direction.z * direction.z);
-            if (horizontal < 0.0001) continue;
-
-            // Keep the trail direction horizontal and snap it to 45-degree increments.
-            double angle = Math.atan2(direction.z, direction.x);
-            double snapped = Math.rint(angle / (Math.PI / 4.0)) * (Math.PI / 4.0);
-            double dx = Math.cos(snapped);
-            double dz = Math.sin(snapped);
-
-            double halfWidth = Math.max(0.45, number(entity, "getBbWidth", "getWidth") * 0.5);
-            double centerY = ey + number(entity, "getBbHeight", "getHeight") * 0.55;
-            double rearX = ex - dx * (halfWidth + 0.08);
-            double rearY = centerY;
-            double rearZ = ez - dz * (halfWidth + 0.08);
-
-            int sample = 0;
-            for (double distance = 0; distance <= TRAIL_LENGTH; distance += TRAIL_SPACING) {
-                if ((sample++ + phase + entityIndex) % 4 != 0) continue;
-                spawnParticle(level, "END_ROD",
-                        rearX - dx * distance, rearY, rearZ - dz * distance,
-                        0.0, 0.0, 0.0);
+    private static void renderSlimeTrails(MinecraftClient client){
+        var player=client.player;
+        for(Entity entity:client.world.getEntities()){
+            if(!(entity instanceof SlimeEntity)||!entity.isAlive()||entity==player)continue;
+            if(entity.squaredDistanceTo(player)>MAX_DISTANCE*MAX_DISTANCE)continue;
+            var look=entity.getRotationVec(1.0f);
+            double h=Math.sqrt(look.x*look.x+look.z*look.z);
+            if(h<0.0001)continue;
+            double angle=Math.atan2(look.z,look.x);
+            double snap=Math.rint(angle/(Math.PI/4.0))*(Math.PI/4.0);
+            double dx=Math.cos(snap), dz=Math.sin(snap);
+            double rearX=entity.getX()-dx*(Math.max(0.45,entity.getWidth()*0.5)+0.08);
+            double rearY=entity.getY()+entity.getHeight()*0.55;
+            double rearZ=entity.getZ()-dz*(Math.max(0.45,entity.getWidth()*0.5)+0.08);
+            int sample=0;
+            for(double distance=0;distance<=TRAIL_LENGTH;distance+=TRAIL_SPACING){
+                if((sample++ + currentPhase(client))%4!=0)continue;
+                client.world.addParticle(ParticleTypes.END_ROD,rearX-dx*distance,rearY,rearZ-dz*distance,0,0,0);
             }
-            entityIndex++;
         }
     }
 
-    private static void createPing(Minecraft client) {
-        Object player = client.player;
-        Object hit = invoke(player, new String[]{"pick", "raycast"}, 128.0, 1.0F, false);
-        Object blockPos = invoke(hit, "getBlockPos");
-        if (blockPos == null) {
-            send(client, "Distance ping: aim at a block first.");
-            return;
-        }
+    private static int currentPhase(MinecraftClient client){return (tick/2)%4;}
 
-        pingX = number(blockPos, "getX") + 0.5;
-        pingY = number(blockPos, "getY") + 0.5;
-        pingZ = number(blockPos, "getZ") + 0.5;
-        pingTicks = PING_LIFETIME;
-        status = "Distance ping placed";
-        send(client, "Ping placed • " + Math.round(distance(player, pingX, pingY, pingZ)) + " blocks");
+    private static void createPing(MinecraftClient client){
+        HitResult result=client.player.raycast(128.0,1.0f,false);
+        if(!(result instanceof BlockHitResult block)){
+            client.player.sendMessage(Text.literal("Distance ping: aim at a block first."),true);return;
+        }
+        pingX=block.getBlockPos().getX()+0.5;pingY=block.getBlockPos().getY()+0.5;pingZ=block.getBlockPos().getZ()+0.5;
+        pingTicks=PING_LIFETIME;
+        client.player.sendMessage(Text.literal("Ping placed • "+Math.round(Math.sqrt(client.player.squaredDistanceTo(pingX,pingY,pingZ)))+" blocks"),false);
     }
 
-    private static void updatePing(Minecraft client) {
-        if (pingTicks <= 0) return;
+    private static void updatePing(MinecraftClient client){
+        if(pingTicks<=0)return;
         pingTicks--;
-        Object level = getLevel(client);
-        if (level == null) {
-            pingTicks = 0;
-            return;
-        }
-
-        if (tick % 3 == 0) {
-            spawnParticle(level, "HAPPY_VILLAGER", pingX, pingY + 0.15, pingZ, 0.0, 0.025, 0.0);
-            spawnParticle(level, "END_ROD", pingX, pingY + 0.45, pingZ, 0.0, 0.015, 0.0);
-        }
-        if (pingTicks == 0) {
-            send(client, "Distance ping expired.");
-        } else if (tick % 20 == 0) {
-            send(client, "Ping • " + Math.round(distance(client.player, pingX, pingY, pingZ)) + " blocks");
-        }
+        if(client.world==null){pingTicks=0;return;}
+        if(tick%3==0){client.world.addParticle(ParticleTypes.HAPPY_VILLAGER,pingX,pingY+0.15,pingZ,0,0.025,0);client.world.addParticle(ParticleTypes.END_ROD,pingX,pingY+0.45,pingZ,0,0.015,0);}
+        if(pingTicks==0)client.player.sendMessage(Text.literal("Distance ping expired."),true);
+        else if(tick%20==0)client.player.sendMessage(Text.literal("Ping • "+Math.round(Math.sqrt(client.player.squaredDistanceTo(pingX,pingY,pingZ)))+" blocks"),true);
     }
 
-    private static void renderHud(GuiGraphicsExtractor graphics, DeltaTracker deltaTracker) {
-        Minecraft client = Minecraft.getInstance();
-        if (!LSNPlusClient.isEnabled() || client.player == null || client.gui.hud.isHidden()) return;
-        int x = 8;
-        int y = 110;
-        int width = 174;
-        int rows = 1 + (pingTicks > 0 ? 1 : 0);
-        graphics.fill(x, y, x + width, y + rows * 13 + 8, 0xA9000000);
-        graphics.fill(x, y, x + width, y + 2, 0xFF4BC9A3);
-        graphics.text(client.font, Component.literal("CANNONLINES  " + (trailsEnabled ? "ON" : "OFF")),
-                x + 6, y + 6, 0xFFFFFFFF, true);
-        int rowY = y + 19;
-        if (pingTicks > 0) {
-            graphics.text(client.font, Component.literal("Ping: " +
-                    Math.round(distance(client.player, pingX, pingY, pingZ)) + " blocks"),
-                    x + 6, rowY, 0xFF7FFFD4, true);
-        }
+    private static void renderHud(DrawContext context,RenderTickCounter counter){
+        MinecraftClient client=MinecraftClient.getInstance();
+        if(!LSNPlusClient.isEnabled()||client.player==null)return;
+        int x=8,y=110,width=174,rows=1+(pingTicks>0?1:0);
+        context.fill(x,y,x+width,y+rows*13+8,0xA9000000);
+        context.fill(x,y,x+width,y+2,0xFF4BC9A3);
+        context.drawTextWithShadow(client.textRenderer,Text.literal("CANNONLINES  "+(trailsEnabled?"ON":"OFF")),x+6,y+6,0xFFFFFFFF);
+        if(pingTicks>0)context.drawTextWithShadow(client.textRenderer,
+                Text.literal("Ping: "+Math.round(Math.sqrt(client.player.squaredDistanceTo(pingX,pingY,pingZ)))+" blocks"),
+                x+6,y+19,0xFF7FFFD4);
     }
-
-    private static boolean isSlime(Object entity) {
-        Object type = invoke(entity, "getType");
-        String value = (entity.getClass().getName() + " " + String.valueOf(type)).toLowerCase();
-        return value.contains("slime");
-    }
-
-    private static Vec viewVector(Object entity) {
-        Object value = invoke(entity, new String[]{"getViewVector", "getLookAngle", "getRotationVec"}, 1.0F);
-        if (value == null) value = invoke(entity, "getViewVector");
-        if (value == null) return null;
-        double x = component(value, "x", "getX");
-        double y = component(value, "y", "getY");
-        double z = component(value, "z", "getZ");
-        double length = Math.sqrt(x * x + y * y + z * z);
-        if (length < 0.0001) return null;
-        return new Vec(x / length, y / length, z / length);
-    }
-
-    private static double component(Object vector, String field, String getter) {
-        Object value = readField(vector, field);
-        if (value instanceof Number n) return n.doubleValue();
-        return number(vector, getter);
-    }
-
-    private static Object getLevel(Minecraft client) {
-        Object level = readField(client, "level");
-        if (level == null) level = readField(client, "world");
-        return level;
-    }
-
-    private static void send(Minecraft client, String message) {
-        if (client.player != null) client.player.sendSystemMessage(Component.literal(message));
-    }
-
-    private static double distance(Object player, double x, double y, double z) {
-        double dx = number(player, "getX") - x;
-        double dy = number(player, "getY") - y;
-        double dz = number(player, "getZ") - z;
-        return Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-
-    private static Iterable<?> iterable(Object target, String... names) {
-        Object result = invoke(target, names);
-        return result instanceof Iterable<?> values ? values : null;
-    }
-
-    private static double number(Object target, String... methods) {
-        Object value = invoke(target, methods);
-        return value instanceof Number n ? n.doubleValue() : 0.0;
-    }
-
-    private static boolean bool(Object target, String... methods) {
-        Object value = invoke(target, methods);
-        return value instanceof Boolean b && b;
-    }
-
-    private static Object readField(Object target, String name) {
-        if (target == null) return null;
-        for (Class<?> owner = target.getClass(); owner != null; owner = owner.getSuperclass()) {
-            try {
-                Field field = owner.getDeclaredField(name);
-                field.setAccessible(true);
-                return field.get(target);
-            } catch (ReflectiveOperationException ignored) { }
-        }
-        return null;
-    }
-
-    private static Object invoke(Object target, String name, Object... args) {
-        return invoke(target, new String[]{name}, args);
-    }
-
-    private static Object invoke(Object target, String[] names, Object... args) {
-        if (target == null) return null;
-        for (String name : names) {
-            for (Method method : target.getClass().getMethods()) {
-                if (!method.getName().equals(name) || method.getParameterCount() != args.length) continue;
-                try {
-                    return method.invoke(target, args);
-                } catch (ReflectiveOperationException | IllegalArgumentException ignored) { }
-            }
-        }
-        return null;
-    }
-
-    private static void spawnParticle(Object level, String particleName,
-                                      double x, double y, double z, double dx, double dy, double dz) {
-        Object particle = particleType(particleName);
-        if (particle == null) return;
-        for (Method method : level.getClass().getMethods()) {
-            if (!method.getName().equals("addParticle") || method.getParameterCount() != 7) continue;
-            try {
-                method.invoke(level, particle, x, y, z, dx, dy, dz);
-                return;
-            } catch (ReflectiveOperationException | IllegalArgumentException ignored) { }
-        }
-    }
-
-    private static Object particleType(String fieldName) {
-        for (String className : new String[]{
-                "net.minecraft.core.particles.ParticleTypes",
-                "net.minecraft.particle.ParticleTypes"
-        }) {
-            try {
-                Field field = Class.forName(className).getField(fieldName);
-                return field.get(null);
-            } catch (ReflectiveOperationException ignored) { }
-        }
-        return null;
-    }
-
-    private record Vec(double x, double y, double z) { }
 }
