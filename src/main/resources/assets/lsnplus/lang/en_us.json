@@ -9,6 +9,5 @@
   "key.lsnplus.phone_drop": "Phone game: hard drop",
   "key.lsnplus.phone_restart": "Phone game: restart",
   "key.lsnplus.distance_ping": "CannonLines: place distance ping",
-  "key.lsnplus.mark_enemy": "CannonLines: mark player",
-  "key.lsnplus.double_click_assist": "Double Click timing cue"
+  "key.lsnplus.double_click_auto": "Auto Double Click (axe + shield)"
 }
