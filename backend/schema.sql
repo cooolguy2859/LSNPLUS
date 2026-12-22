@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS chat_messages (
     player_uuid TEXT NOT NULL,
     player_name TEXT NOT NULL,
     body TEXT NOT NULL,
+    reply_to INTEGER,
     created_at INTEGER NOT NULL
 );
 
