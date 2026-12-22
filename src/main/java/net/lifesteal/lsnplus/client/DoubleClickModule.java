@@ -9,8 +9,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Items;
 
 /** Manual axe-and-shield timing helper; it never generates clicks or attacks. */
@@ -34,7 +32,7 @@ final class DoubleClickModule {
     static void tick(Minecraft client) {
         if (!LSNPlusClient.isEnabled() || client.player == null) return;
         while (activate.consumeClick()) {
-            boolean axe = client.player.getMainHandItem().getItem() instanceof AxeItem;
+            boolean axe = String.valueOf(client.player.getMainHandItem().getItem()).toLowerCase().contains("axe");
             boolean shield = client.player.getOffhandItem().is(Items.SHIELD);
             if (!axe || !shield) {
                 state = "Hold an axe and shield";
@@ -43,7 +41,7 @@ final class DoubleClickModule {
             }
             cueUntil = System.currentTimeMillis() + 450L;
             state = "Timing cue ready";
-            client.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), SoundSource.PLAYERS, 0.45F, 1.7F);
+            client.player.playSound(SoundEvents.NOTE_BLOCK_PLING.value(), 0.45F, 1.7F);
             client.player.sendOverlayMessage(Component.literal("Double Click timing cue ready."));
         }
         if (System.currentTimeMillis() >= cueUntil && cueUntil != 0L) {
