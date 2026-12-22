@@ -4,7 +4,9 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "KeyMappingMixin",
-    "KeyboardHandlerMixin"
+    "KeyboardHandlerMixin",
+    "MinecraftDoubleClickMixin",
+    "MinecraftAttackInvoker"
   ],
   "injectors": {
     "defaultRequire": 1
