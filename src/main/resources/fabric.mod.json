@@ -28,5 +28,10 @@
   },
   "mixins": [
     "lsnplus.mixins.json"
+  ],
+  "jars": [
+    {
+      "file": "META-INF/jars/mend-iq-1.6.0.jar"
+    }
   ]
 }
