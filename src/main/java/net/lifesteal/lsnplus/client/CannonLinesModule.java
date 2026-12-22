@@ -18,7 +18,6 @@ import net.minecraft.resources.Identifier;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
-import java.util.UUID;
 
 /**
  * Client-only CannonLines tools for Minecraft gameplay:
@@ -32,13 +31,10 @@ final class CannonLinesModule {
     private static final int PING_LIFETIME = 200;
 
     private static KeyMapping pingKey;
-    private static KeyMapping markKey;
     private static boolean trailsEnabled = true;
     private static int tick;
     private static double pingX, pingY, pingZ;
     private static int pingTicks;
-    private static UUID markedPlayer;
-    private static boolean previousGlow;
     private static String status = "Ready";
 
     private CannonLinesModule() { }
@@ -47,9 +43,6 @@ final class CannonLinesModule {
         pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.lsnplus.distance_ping", InputConstants.Type.KEYBOARD,
                 InputConstants.KEY_V, KeyMapping.Category.MISC));
-        markKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.mark_enemy", InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_H, KeyMapping.Category.MISC));
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(ClientCommands.literal("cannonlines").executes(context -> {
@@ -92,15 +85,12 @@ final class CannonLinesModule {
         tick = currentTick;
         if (!LSNPlusClient.isEnabled()) return;
         if (client.player == null || getLevel(client) == null) {
-            clearMarked(client);
             pingTicks = 0;
             return;
         }
 
         while (pingKey.consumeClick()) createPing(client);
-        while (markKey.consumeClick()) toggleMarkedPlayer(client);
 
-        updateMarkedPlayer(client);
         updatePing(client);
 
         if (trailsEnabled && currentTick % SCAN_TICKS == 0) renderSlimeTrails(client);
@@ -158,49 +148,6 @@ final class CannonLinesModule {
         }
     }
 
-    private static void toggleMarkedPlayer(Minecraft client) {
-        Object hit = readField(client, "hitResult");
-        Object entity = invoke(hit, "getEntity");
-        if (entity == null || !entity.getClass().getName().toLowerCase().contains("player")) {
-            send(client, "Look at another player and press H to mark them.");
-            return;
-        }
-
-        UUID uuid = uuid(entity);
-        if (uuid == null) return;
-        if (uuid.equals(markedPlayer)) {
-            clearMarked(client);
-            send(client, "Enemy highlight removed.");
-            return;
-        }
-
-        clearMarked(client);
-        markedPlayer = uuid;
-        previousGlow = bool(entity, "isCurrentlyGlowing", "isGlowing", "getSharedFlag");
-        invoke(entity, new String[]{"setGlowingTag", "setGlowing"}, true);
-        status = "Marked " + name(entity);
-        send(client, status);
-    }
-
-    private static void updateMarkedPlayer(Minecraft client) {
-        if (markedPlayer == null) return;
-        Object level = getLevel(client);
-        Object target = findPlayer(level, markedPlayer);
-        if (target == null || !bool(target, "isAlive")) {
-            markedPlayer = null;
-            return;
-        }
-        invoke(target, new String[]{"setGlowingTag", "setGlowing"}, true);
-    }
-
-    private static void clearMarked(Minecraft client) {
-        if (markedPlayer == null) return;
-        Object previous = findPlayer(getLevel(client), markedPlayer);
-        if (previous != null) invoke(previous, new String[]{"setGlowingTag", "setGlowing"}, previousGlow);
-        markedPlayer = null;
-        previousGlow = false;
-    }
-
     private static void createPing(Minecraft client) {
         Object player = client.player;
         Object hit = invoke(player, new String[]{"pick", "raycast"}, 128.0, 1.0F, false);
@@ -244,43 +191,17 @@ final class CannonLinesModule {
         int x = 8;
         int y = 110;
         int width = 174;
-        int rows = 1 + (markedPlayer != null ? 1 : 0) + (pingTicks > 0 ? 1 : 0);
+        int rows = 1 + (pingTicks > 0 ? 1 : 0);
         graphics.fill(x, y, x + width, y + rows * 13 + 8, 0xA9000000);
         graphics.fill(x, y, x + width, y + 2, 0xFF4BC9A3);
         graphics.text(client.font, Component.literal("CANNONLINES  " + (trailsEnabled ? "ON" : "OFF")),
                 x + 6, y + 6, 0xFFFFFFFF, true);
         int rowY = y + 19;
-        if (markedPlayer != null) {
-            Object target = findPlayer(getLevel(client), markedPlayer);
-            String label = target == null ? "Enemy: marked" : "Enemy: " + name(target);
-            graphics.text(client.font, Component.literal(label), x + 6, rowY, 0xFFFFD36A, true);
-            rowY += 13;
-        }
         if (pingTicks > 0) {
             graphics.text(client.font, Component.literal("Ping: " +
                     Math.round(distance(client.player, pingX, pingY, pingZ)) + " blocks"),
                     x + 6, rowY, 0xFF7FFFD4, true);
         }
-    }
-
-    private static Object findPlayer(Object level, UUID uuid) {
-        if (level == null) return null;
-        Object result = invoke(level, "getPlayerByUUID", uuid);
-        if (result != null) return result;
-        result = invoke(level, "getPlayerByUuid", uuid);
-        return result;
-    }
-
-    private static UUID uuid(Object entity) {
-        Object value = invoke(entity, "getUUID");
-        if (value == null) value = invoke(entity, "getUuid");
-        return value instanceof UUID id ? id : null;
-    }
-
-    private static String name(Object entity) {
-        Object value = invoke(entity, "getName");
-        Object plain = invoke(value, "getString");
-        return plain == null ? String.valueOf(value) : String.valueOf(plain);
     }
 
     private static boolean isSlime(Object entity) {
