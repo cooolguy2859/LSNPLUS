@@ -73,7 +73,6 @@ public final class LSNPlusClient implements ClientModInitializer {
                 PhoneGameModule.tickEnd(client);
                 SharedCommunityClient.tick(client, tickCount);
                 CannonLinesModule.tick(client, tickCount);
-                DoubleClickModule.tick(client);
             }
         });
 
