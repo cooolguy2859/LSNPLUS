@@ -251,7 +251,9 @@ tasks.register("restoreCannonLines26_3") {
             s = s.replace("                markedPlayerId = target.getUuid();\n                markedPlayerWasGlowing = target.isGlowing();",
                 "                markedPlayerId = target.getUuid();\n                markedUntilTick = client.world.getTime() + MARK_DURATION_TICKS;\n                markedPlayerWasGlowing = target.isGlowing();")
             s = s.replace("        if (target == null || !target.isAlive()) {\n            markedPlayerId = null;\n            return;\n        }",
-                """        if (client.world.getTime() >= markedUntilTick || (target != null && !target.isAlive())) {
+                """        // Anti-ESP can remove a crouching player's entity from the client world.
+        // Keep the UUID mark even while that entity is absent; expire only by timer.
+        if (client.world.getTime() >= markedUntilTick) {
             markedPlayerId = null;
             markedUntilTick = 0L;
             return;
