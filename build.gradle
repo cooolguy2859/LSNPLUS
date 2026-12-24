@@ -207,6 +207,15 @@ tasks.register("restoreCannonLines26_3") {
         }
         autoReconnect.tick(client);
 """)
+            s = s.replace("    private KeyMapping autoReconnectMenuKey;\\n", "    private KeyMapping autoReconnectMenuKey;\\n    private KeyMapping autoReconnectToggleKey;\\n")
+            s = s.replace("        ClientTickEvents.END_CLIENT_TICK.register(this::onTick);",
+                """        autoReconnectToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+            "key.cannonlines.auto_reconnect_toggle", InputConstants.Type.KEYBOARD, 297, Hud.KEY_CATEGORY
+        ));
+        ClientTickEvents.END_CLIENT_TICK.register(this::onTick);""")
+            s = s.replace("        autoReconnect.tick(client);",
+                """        autoReconnect.tick(client);
+        while (autoReconnectToggleKey.consumeClick()) autoReconnect.toggle(client);""")
             s = s.replace("    public static UUID getMarkedPlayerId() { return markedPlayerId; }",
 """    public static UUID getMarkedPlayerId() { return LSNPlusClient.isEnabled() ? markedPlayerId : null; }
 
@@ -219,6 +228,38 @@ tasks.register("restoreCannonLines26_3") {
         if (instance != null) instance.placementGuideEnabled = value;
     }""")
             return s
+        }
+
+        File cannonLinesLang = new File(resourcesRoot, "assets/cannonlines/lang/en_us.json")
+        if (cannonLinesLang.isFile()) {
+            String lang = cannonLinesLang.getText("UTF-8")
+            if (!lang.contains("key.cannonlines.auto_reconnect_toggle")) {
+                lang = lang.replace('"key.cannonlines.auto_reconnect_menu": "Open Auto-Reconnect Menu"',
+                    '"key.cannonlines.auto_reconnect_menu": "Open Auto-Reconnect Menu",\\n  "key.cannonlines.auto_reconnect_toggle": "Toggle Auto-Reconnect"')
+                cannonLinesLang.setText(lang, "UTF-8")
+            }
+        }
+
+        patch("dev/cannonlines/AutoReconnectManager.java") { String s ->
+            def oldGuard = """        if (!isTransientNetworkFailure(disconnectedScreen)) {
+            disable();
+            status = "Stopped • server disconnects are not auto-retried";
+            return;
+        }"""
+            def newGuard = """        // Retry disconnect screens, including server-side idle kicks. Attempts remain bounded."""
+            if (!s.contains(oldGuard)) throw new GradleException("Auto-Reconnect retry guard was not found")
+            s = s.replace(oldGuard, newGuard)
+            return s
+        }
+
+        File cannonLinesLang = new File(resourcesRoot, "assets/cannonlines/lang/en_us.json")
+        if (cannonLinesLang.isFile()) {
+            String lang = cannonLinesLang.getText("UTF-8")
+            if (!lang.contains("key.cannonlines.auto_reconnect_toggle")) {
+                lang = lang.replace('"key.cannonlines.auto_reconnect_menu": "Open Auto-Reconnect Menu"',
+                    '"key.cannonlines.auto_reconnect_menu": "Open Auto-Reconnect Menu",\\n  "key.cannonlines.auto_reconnect_toggle": "Toggle Auto-Reconnect"')
+                cannonLinesLang.setText(lang, "UTF-8")
+            }
         }
 
         patch("dev/cannonlines/Hud.java") { String s ->
