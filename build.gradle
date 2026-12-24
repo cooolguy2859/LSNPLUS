@@ -255,11 +255,11 @@ tasks.register("restoreCannonLines26_3") {
         // Keep the UUID mark even while that entity is absent; expire only by timer.
         if (System.currentTimeMillis() >= markedUntilMillis) {
             markedPlayerId = null;
-            markedUntilTick = 0L;
+            markedUntilMillis = 0L;
             return;
         }""")
             s = s.replace("        markedPlayerId = null;\n        markedPlayerWasGlowing = false;",
-                "        markedPlayerId = null;\n        markedUntilTick = 0L;\n        markedPlayerWasGlowing = false;")
+                "        markedPlayerId = null;\n        markedUntilMillis = 0L;\n        markedPlayerWasGlowing = false;")
             String helper = """
     private PlayerEntity findMarkTarget(MinecraftClient client, double maxDistance) {
         Vec3d start = client.player.getCameraPosVec(1.0F);
