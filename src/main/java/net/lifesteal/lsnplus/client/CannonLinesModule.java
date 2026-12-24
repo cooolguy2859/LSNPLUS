@@ -139,8 +139,29 @@ final class CannonLinesModule {
         while (pingKey.consumeClick()) createPing(client);
         updatePing(client);
         updateEnemyGlow(client);
+        updateTrackedEntityOutlines(client);
         if (trailsEnabled && currentTick % SCAN_TICKS == 0) renderCannons(client);
         if (hitBlockEnabled && currentTick % 2 == 0) markTargetBlock(client);
+    }
+
+    /** Highlights the requested Lifesteal tracking targets through walls. */
+    private static void updateTrackedEntityOutlines(Minecraft client) {
+        Iterable<?> entities = iterable(getLevel(client), "entitiesForRendering", "getAllEntities");
+        if (entities == null) return;
+        for (Object entity : entities) {
+            if (entity == client.player || !bool(entity, "isAlive")) continue;
+            Object type = invoke(entity, "getType");
+            String id = String.valueOf(type).toLowerCase();
+            String className = entity.getClass().getName().toLowerCase();
+            boolean eyeOfEnder = id.contains("eye_of_ender") || className.contains("eyeofender");
+            boolean vex = id.endsWith(":vex") || id.equals("vex") || className.endsWith(".vex");
+            boolean raidTnt = id.endsWith(":tnt") || id.equals("tnt")
+                    || className.contains("primedtnt") || className.contains("primed_tnt");
+            if (eyeOfEnder || vex || raidTnt) {
+                // Vanilla glowing outlines are depth-independent and therefore visible through walls.
+                invoke(entity, "setGlowingTag", true);
+            }
+        }
     }
 
     private static void updateEnemyGlow(Minecraft client) {
