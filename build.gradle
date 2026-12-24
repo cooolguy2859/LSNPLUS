@@ -275,9 +275,9 @@ tasks.register("restoreCannonLines26_3") {
 
             String helper = """
     private Player findMarkTarget(Minecraft client, double maxDistance) {
-        Vec start = client.player.getEyePosition(1.0F);
-        Vec look = client.player.getViewVector(1.0F).normalize();
-        Vec end = start.add(look.scale(maxDistance));
+        Vec3 start = client.player.getEyePosition(1.0F);
+        Vec3 look = client.player.getViewVector(1.0F).normalize();
+        Vec3 end = start.add(look.scale(maxDistance));
         AABB scan = client.player.getBoundingBox().expandTowards(look.scale(maxDistance)).inflate(1.0);
         Player best = null;
         double bestDistance = maxDistance * maxDistance;
