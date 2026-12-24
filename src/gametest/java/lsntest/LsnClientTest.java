@@ -155,8 +155,11 @@ public class LsnClientTest implements FabricClientGameTest {
             world.getServer().runCommand("execute at @p run summon minecraft:slime ~4 ~ ~6 {NoAI:1b,Size:1,PersistenceRequired:1b}");
             world.getServer().runCommand("execute at @p run summon minecraft:text_display ~-8 ~2 ~6 {text:\"Cannon Shop\"}");
             world.getServer().runCommand("execute at @p run summon minecraft:interaction ~-3 ~ ~8 {width:1.0f,height:1.0f}");
+            // A slime under a "Cannon" label is still not a cannon.
+            world.getServer().runCommand("execute at @p run summon minecraft:slime ~8 ~ ~6 {NoAI:1b,Size:1,PersistenceRequired:1b}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~8 ~2 ~6 {text:\"Cannon\"}");
             c.waitTicks(30);
-            check(!alerts(c).contains("Cannon"), "no alert for a wild slime, bare hologram or unlabeled interaction: " + alerts(c));
+            check(!alerts(c).contains("Cannon"), "no alert for slimes, bare hologram or unlabeled interaction: " + alerts(c));
             check(cannons(c) == 0, "nothing remembered for non-cannons: " + cannons(c));
 
             // One cannon with two hitboxes and two labels, and one raid TNT.

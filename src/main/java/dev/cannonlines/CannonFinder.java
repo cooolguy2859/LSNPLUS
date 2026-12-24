@@ -9,13 +9,12 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.cubemob.Slime;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * A cannon is a floating "Cannon" label with at least one hitbox (interaction or slime) under it.
- * Several labels or hitboxes close together are one cannon, so wild slimes and holograms
- * without a hitbox are ignored.
+ * A cannon is a floating "Cannon" label with at least one interaction entity under it.
+ * Several labels or hitboxes close together are one cannon, so slimes, unlabeled
+ * interactions and holograms without an interaction are ignored.
  */
 final class CannonFinder {
     /** {@code base} is the middle of the hitboxes at their lowest point; {@code points} counts them. */
@@ -40,11 +39,11 @@ final class CannonFinder {
         List<Entity> models = new ArrayList<>();
         for (Entity entity : client.level.entitiesForRendering()) {
             if (!entity.isAlive()) continue;
-            if (entity instanceof Slime || entity.getType() == EntityTypes.INTERACTION) hitboxes.add(entity);
+            if (entity.getType() == EntityTypes.INTERACTION) hitboxes.add(entity);
             if (entity.getType() == EntityTypes.ITEM_DISPLAY || entity instanceof ArmorStand) models.add(entity);
             if (!text(entity).toLowerCase(Locale.ROOT).contains("cannon")) continue;
             if (entity.getType() != EntityTypes.TEXT_DISPLAY && !(entity instanceof ArmorStand)
-                    && !(entity instanceof Slime) && entity.getType() != EntityTypes.INTERACTION) continue;
+                    && entity.getType() != EntityTypes.INTERACTION) continue;
             Group group = near(groups, entity.position(), 1.5);
             if (group == null) groups.add(new Group(entity.position()));
             else group.labelY = Math.max(group.labelY, entity.getY());
