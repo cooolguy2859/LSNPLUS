@@ -125,7 +125,7 @@ public class LsnClientTest implements FabricClientGameTest {
         check(FabricLoader.getInstance().getModContainer("lsnplus").orElseThrow().getMetadata().getName().equals("LSN+"),
             "mod is named LSN+");
         try (TestSingleplayerContext world = c.worldBuilder().create()) {
-            world.getClientLevel().waitForChunksRender();
+            c.waitTicks(60);
             world.getServer().runCommand("gamerule spawn_mobs false");
             world.getServer().runCommand("kill @e[type=!minecraft:player]");
             world.getServer().runCommand("time set noon");
