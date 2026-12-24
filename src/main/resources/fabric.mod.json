@@ -27,11 +27,15 @@
     "modmenu": ">=21.0.3"
   },
   "mixins": [
-    "lsnplus.mixins.json"
+    "lsnplus.mixins.json",
+    "cannonlines.mixins.json"
   ],
   "jars": [
     {
       "file": "META-INF/jars/mend-iq-1.6.0.jar"
+    },
+    {
+      "file": "META-INF/jars/Ping-Wheel-1.13.1-fabric-26.3.jar"
     }
   ]
 }
