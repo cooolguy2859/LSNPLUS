@@ -92,6 +92,6 @@ public final class LSNPlusClient implements ClientModInitializer {
 
     private static final class Config {
         boolean enabled = true;
-        String apiBaseUrl = "";
+        String apiBaseUrl = "https://lsnplus-community.firewolfjm10.workers.dev";
     }
 }
