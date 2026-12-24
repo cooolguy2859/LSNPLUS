@@ -242,18 +242,18 @@ tasks.register("restoreCannonLines26_3") {
 
         patch("dev/cannonlines/CannonLinesClient.java") { String s ->
             s = s.replace("    private static volatile UUID markedPlayerId;\n",
-                "    private static volatile UUID markedPlayerId;\n    private static final long MARK_DURATION_TICKS = 20L * 60L * 20L;\n    private long markedUntilTick = 0L;\n")
+                "    private static volatile UUID markedPlayerId;\n    private static final long MARK_DURATION_MILLIS = 20L * 60L * 1000L;\n    private long markedUntilMillis = 0L;\n")
             s = s.replace("        if (client.world == null || client.player == null) {\n            markedPlayerId = null;",
-                "        if (client.world == null || client.player == null) {\n            markedPlayerId = null;\n            markedUntilTick = 0L;")
+                "        if (client.world == null || client.player == null) {\n            markedPlayerId = null;\n            markedUntilMillis = 0L;")
             s = s.replace("        if (client.crosshairTarget instanceof EntityHitResult entityHit\n            && entityHit.getEntity() instanceof PlayerEntity target\n            && target != client.player) {",
                 """        PlayerEntity target = findMarkTarget(client, 40.0);
         if (target != null && target != client.player) {""")
             s = s.replace("                markedPlayerId = target.getUuid();\n                markedPlayerWasGlowing = target.isGlowing();",
-                "                markedPlayerId = target.getUuid();\n                markedUntilTick = client.world.getTime() + MARK_DURATION_TICKS;\n                markedPlayerWasGlowing = target.isGlowing();")
+                "                markedPlayerId = target.getUuid();\n                markedUntilMillis = System.currentTimeMillis() + MARK_DURATION_MILLIS;\n                markedPlayerWasGlowing = target.isGlowing();")
             s = s.replace("        if (target == null || !target.isAlive()) {\n            markedPlayerId = null;\n            return;\n        }",
                 """        // Anti-ESP can remove a crouching player's entity from the client world.
         // Keep the UUID mark even while that entity is absent; expire only by timer.
-        if (client.world.getTime() >= markedUntilTick) {
+        if (System.currentTimeMillis() >= markedUntilMillis) {
             markedPlayerId = null;
             markedUntilTick = 0L;
             return;
