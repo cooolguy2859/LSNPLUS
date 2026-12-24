@@ -2,6 +2,7 @@ package net.lifesteal.lsnplus.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cannonlines.CannonLinesClient;
+import dev.cannonlines.Theme;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
@@ -10,10 +11,12 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -22,16 +25,17 @@ import java.util.function.Consumer;
 
 /** The LSN+ control center: tabs on the left, one row per setting, sized to fit small windows. */
 public final class LSNPlusScreen extends Screen {
-    private static final int EDGE = 0xFF334358;
-    private static final int ACCENT = 0xFF55D6B0;
-    private static final int MUTED = 0xFF9AABBF;
     private static final int ROW = 28;
     private static boolean openRequested;
 
     private enum Page {
-        GENERAL("General"), HUD("HUD"), CANNON("Cannons"), ONLINE("Online");
+        GENERAL("General", Items.COMPASS), HUD("HUD", Items.PAINTING), CANNON("Cannons", Items.FIRE_CHARGE), ONLINE("Online", Items.PAPER);
         final String title;
-        Page(String title) { this.title = title; }
+        final Item icon;
+        Page(String title, Item icon) {
+            this.title = title;
+            this.icon = icon;
+        }
     }
 
     private record Label(String title, String detail, int y) {}
@@ -81,15 +85,15 @@ public final class LSNPlusScreen extends Screen {
 
         int tabY = top + 40;
         for (Page tab : Page.values()) {
-            addRenderableWidget(Button.builder(Component.literal(tab == page ? "\u25b6 " + tab.title : tab.title), b -> {
-                page = tab;
-                notice = "";
-                rebuildWidgets();
-            }).bounds(left + 8, tabY, 80, 20).build());
+            addRenderableWidget(new Theme.Button(left + 8, tabY, 80, 20, Component.literal(tab.title),
+                new ItemStack(tab.icon), () -> tab == page, () -> {
+                    page = tab;
+                    notice = "";
+                    rebuildWidgets();
+                }));
             tabY += 24;
         }
-        addRenderableWidget(Button.builder(Component.literal("Close"), b -> onClose())
-            .bounds(left + 8, top + shellHeight - 28, 80, 20).build());
+        addRenderableWidget(new Theme.Button(left + 8, top + shellHeight - 28, 80, 20, "Close", this::onClose));
 
         switch (page) {
             case GENERAL -> {
@@ -113,42 +117,35 @@ public final class LSNPlusScreen extends Screen {
 
     private void toggle(String title, String detail, BooleanSupplier get, Consumer<Boolean> set) {
         labels.add(new Label(title, detail, rowY));
-        addRenderableWidget(Button.builder(state(get.getAsBoolean()), b -> {
-            set.accept(!get.getAsBoolean());
-            b.setMessage(state(get.getAsBoolean()));
-        }).bounds(left + shellWidth - 74, rowY + 2, 64, 20).build());
+        addRenderableWidget(new Theme.Switch(left + shellWidth - 54, rowY + 3, title, get, () -> set.accept(!get.getAsBoolean())));
         rowY += ROW;
     }
 
     private void action(String title, String detail, String button, Runnable run) {
         labels.add(new Label(title, detail, rowY));
-        addRenderableWidget(Button.builder(Component.literal(button), b -> run.run())
-            .bounds(left + shellWidth - 74, rowY + 2, 64, 20).build());
+        addRenderableWidget(new Theme.Button(left + shellWidth - 74, rowY + 2, 60, 20, button, run));
         rowY += ROW;
-    }
-
-    private static Component state(boolean on) {
-        return Component.literal(on ? "\u25cf ON" : "\u25cb OFF");
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0x99050A12);
-        graphics.fill(left, top, left + shellWidth, top + shellHeight, 0xF10C111B);
-        graphics.outline(left, top, shellWidth, shellHeight, EDGE);
-        graphics.fill(left, top, left + shellWidth, top + 3, ACCENT);
-        graphics.text(font, "LSN+", left + 10, top + 14, 0xFFFFFFFF, true);
+        Theme.backdrop(graphics, width, height);
+        Theme.panel(graphics, left, top, shellWidth, shellHeight, Theme.ACCENT, 0xF4);
+        graphics.text(font, "LSN+", left + 10, top + 14, Theme.TEXT, true);
+        graphics.text(font, "Control Center", left + 40, top + 14, Theme.MUTED, false);
         String version = FabricLoader.getInstance().getModContainer("lsnplus")
             .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
-        graphics.text(font, "v" + version, left + 42, top + 14, MUTED, false);
-        graphics.fill(left + 8, top + 30, left + shellWidth - 8, top + 31, EDGE);
+        Theme.pill(graphics, font, "v" + version, left + shellWidth - 8, top + 12, Theme.ACCENT);
+        graphics.fill(left + 8, top + 30, left + shellWidth - 8, top + 31, Theme.EDGE);
+        graphics.fill(left + 93, top + 38, left + 94, top + shellHeight - 8, Theme.EDGE);
 
         int x = left + 98;
         for (Label label : labels) {
-            graphics.fill(x, label.y(), left + shellWidth - 8, label.y() + 24, 0xFF151D2B);
-            graphics.fill(x, label.y(), x + 2, label.y() + 24, ACCENT);
-            graphics.text(font, label.title(), x + 8, label.y() + 3, 0xFFE8F0FA, true);
-            graphics.text(font, label.detail(), x + 8, label.y() + 13, MUTED, false);
+            boolean hot = mouseX >= x && mouseX < left + shellWidth - 8 && mouseY >= label.y() && mouseY < label.y() + 24;
+            Theme.round(graphics, x, label.y(), shellWidth - 106, 24, hot ? 0xFF1E2B43 : 0xFF151F31);
+            graphics.fill(x + 1, label.y() + 4, x + 3, label.y() + 20, Theme.ACCENT);
+            graphics.text(font, label.title(), x + 9, label.y() + 4, Theme.TEXT, true);
+            graphics.text(font, label.detail(), x + 9, label.y() + 14, Theme.MUTED, false);
         }
         if (page == Page.ONLINE) {
             String[] help = {"Global chat", "/lsnchat <message>", "/lsnchat history", "",
@@ -156,7 +153,7 @@ public final class LSNPlusScreen extends Screen {
             for (int i = 0; i < help.length; i++) graphics.text(font, help[i], x + 4, top + 42 + i * 12, 0xFFD7E2F0, false);
         }
         if (!notice.isEmpty()) {
-            graphics.text(font, font.plainSubstrByWidth(notice, shellWidth - 108), x, top + shellHeight - 18, ACCENT, false);
+            graphics.text(font, font.plainSubstrByWidth(notice, shellWidth - 108), x, top + shellHeight - 18, Theme.ACCENT, false);
         }
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }

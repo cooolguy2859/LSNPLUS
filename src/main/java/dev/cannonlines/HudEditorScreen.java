@@ -4,7 +4,6 @@ import com.mojang.blaze3d.platform.InputConstants;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -43,24 +42,21 @@ final class HudEditorScreen extends Screen {
     protected void init() {
         int center = width / 2;
         int row = height / 2;
-        addRenderableWidget(Button.builder(Component.literal("Smaller"), b -> selected.setScale(selected.scale() - 10))
-            .bounds(center - 102, row, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Bigger"), b -> selected.setScale(selected.scale() + 10))
-            .bounds(center + 2, row, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Reset"), b -> selected.reset())
-            .bounds(center - 102, row + 24, 100, 20).build());
-        addRenderableWidget(Button.builder(Component.literal("Done"), b -> onClose())
-            .bounds(center + 2, row + 24, 100, 20).build());
+        addRenderableWidget(new Theme.Button(center - 102, row, 100, 20, "- Smaller", () -> selected.setScale(selected.scale() - 10)));
+        addRenderableWidget(new Theme.Button(center + 2, row, 100, 20, "+ Bigger", () -> selected.setScale(selected.scale() + 10)));
+        addRenderableWidget(new Theme.Button(center - 102, row + 24, 100, 20, "Reset", () -> selected.reset()));
+        addRenderableWidget(new Theme.Button(center + 2, row + 24, 100, 20, "Done", this::onClose));
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
-        graphics.fill(0, 0, width, height, 0x99050A12);
-        graphics.fill(width / 2 - 170, height / 2 - 40, width / 2 + 170, height / 2 + 52, 0xF10C111B);
-        graphics.outline(width / 2 - 170, height / 2 - 40, 340, 92, 0xFF334358);
-        graphics.fill(width / 2 - 170, height / 2 - 40, width / 2 + 170, height / 2 - 38, 0xFF55D6B0);
-        graphics.centeredText(font, "Drag inside a panel to move it. Drag an edge or corner to resize.", width / 2, height / 2 - 30, 0xFFFFFFFF);
-        graphics.centeredText(font, "Selected: " + selected.title + " (" + selected.scale() + "%)", width / 2, height / 2 - 16, 0xFF70E0C0);
+        Theme.backdrop(graphics, width, height);
+        for (int x = width / 2 % 20; x < width; x += 20) graphics.fill(x, 0, x + 1, height, 0x14FFFFFF);
+        for (int y = height / 2 % 20; y < height; y += 20) graphics.fill(0, y, width, y + 1, 0x14FFFFFF);
+        Theme.panel(graphics, width / 2 - 170, height / 2 - 46, 340, 98, Theme.ACCENT, 0xF4);
+        graphics.centeredText(font, "HUD EDITOR", width / 2, height / 2 - 38, Theme.TEXT);
+        graphics.centeredText(font, "Drag to move  \u2022  drag edges to resize  \u2022  scroll to scale", width / 2, height / 2 - 26, Theme.MUTED);
+        graphics.centeredText(font, "Selected: " + selected.title + " (" + selected.scale() + "%)", width / 2, height / 2 - 13, Theme.ACCENT);
         bounds.clear();
         for (Hud.Panel panel : Hud.Panel.values()) {
             Hud.Bounds b = Hud.draw(panel, graphics, minecraft);

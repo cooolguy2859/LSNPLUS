@@ -13,6 +13,10 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
 
@@ -132,7 +136,7 @@ final class Hud {
         for (String name : names) if (online.contains(name.toLowerCase(Locale.ROOT))) onlineCount++;
         int shown = Math.min(MAX_ROWS, names.size());
         int extra = names.size() - shown;
-        int height = 19 + shown * 11 + (extra > 0 ? 11 : 0);
+        int height = 25 + shown * 14 + (extra > 0 ? 12 : 0);
 
         Panel panel = Panel.ENEMY;
         float scale = panel.scale() / 100.0F;
@@ -145,30 +149,40 @@ final class Hud {
         graphics.pose().pushMatrix();
         graphics.pose().translate(x, y);
         graphics.pose().scale(scale, scale);
-        graphics.fill(0, 0, ENEMY_WIDTH, height, 0xB8000000);
-        graphics.fill(0, 0, ENEMY_WIDTH, 2, 0xFFFF3333);
-        graphics.text(font, "ENEMY LIST", 5, 6, 0xFFFF5555, true);
-        String count = onlineCount + "/" + names.size();
-        graphics.text(font, count, ENEMY_WIDTH - font.width(count) - 5, 6, 0xFFBBBBBB, true);
-        int rowY = 19;
+        Theme.panel(graphics, 0, 0, ENEMY_WIDTH, height, Theme.DANGER, 0xD8);
+        graphics.text(font, "ENEMIES", 7, 8, Theme.TEXT, true);
+        Theme.pill(graphics, font, onlineCount + "/" + names.size() + " online", ENEMY_WIDTH - 5, 6,
+            onlineCount > 0 ? Theme.DANGER : Theme.MUTED);
+        graphics.fill(6, 21, ENEMY_WIDTH - 6, 22, Theme.EDGE);
+        int rowY = 25;
         for (int i = 0; i < shown; i++) {
             String name = names.get(i);
             boolean isOnline = online.contains(name.toLowerCase(Locale.ROOT));
+            if (isOnline) Theme.round(graphics, 4, rowY - 2, ENEMY_WIDTH - 8, 13, 0x30FF5566);
+            PlayerInfo info = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
+            if (info != null) {
+                PlayerFaceExtractor.extractRenderState(graphics, info.getSkin(), 7, rowY, 9);
+            } else {
+                graphics.fill(7, rowY, 16, rowY + 9, 0xFF2A364A);
+                graphics.centeredText(font, name.substring(0, 1).toUpperCase(Locale.ROOT), 12, rowY + 1, Theme.MUTED);
+            }
             String status = isOnline ? "ONLINE" : "OFF";
-            int color = isOnline ? 0xFF55FF77 : 0xFF888888;
-            graphics.text(font, font.plainSubstrByWidth(name, ENEMY_WIDTH - font.width(status) - 16), 5, rowY, color, true);
-            graphics.text(font, status, ENEMY_WIDTH - font.width(status) - 5, rowY, color, true);
-            rowY += 11;
+            int color = isOnline ? Theme.TEXT : Theme.MUTED;
+            graphics.text(font, font.plainSubstrByWidth(name, ENEMY_WIDTH - font.width(status) - 40), 20, rowY + 1, color, true);
+            graphics.text(font, status, ENEMY_WIDTH - font.width(status) - 8, rowY + 1, isOnline ? 0xFF55FF88 : Theme.MUTED, false);
+            graphics.fill(ENEMY_WIDTH - font.width(status) - 14, rowY + 3, ENEMY_WIDTH - font.width(status) - 11, rowY + 6,
+                isOnline ? 0xFF55FF88 : 0xFF56647A);
+            rowY += 14;
         }
-        if (extra > 0) graphics.text(font, "+ " + extra + " more (/enemy list)", 5, rowY, 0xFFBBBBBB, true);
+        if (extra > 0) graphics.text(font, "+ " + extra + " more (/enemy list)", 7, rowY + 1, Theme.MUTED, false);
         graphics.pose().popMatrix();
         return new Bounds(x, y, width, scaledHeight);
     }
 
     private static Bounds drawAlerts(GuiGraphicsExtractor graphics, Font font, List<Row> rows) {
         int contentWidth = 0;
-        for (Row row : rows) contentWidth = Math.max(contentWidth, font.width(row.text()) + 6);
-        int contentHeight = rows.size() * 13 - 1;
+        for (Row row : rows) contentWidth = Math.max(contentWidth, font.width(row.text().replace(" \u2022 ", "")) + 46);
+        int contentHeight = rows.size() * 23 - 3;
 
         Panel panel = Panel.ALERTS;
         float scale = panel.scale() / 100.0F;
@@ -182,10 +196,19 @@ final class Hud {
         graphics.pose().scale(scale, scale);
         int rowY = 0;
         for (Row row : rows) {
-            int left = contentWidth - font.width(row.text()) - 6;
-            graphics.fill(left, rowY, contentWidth, rowY + 12, 0x90000000);
-            graphics.text(font, row.text(), left + 3, rowY + 2, row.color(), true);
-            rowY += 13;
+            // "Cannon x2 \u2022 6 blocks" is drawn as a name on the left and a distance on the right.
+            int split = row.text().indexOf(" \u2022 ");
+            String name = split < 0 ? row.text() : row.text().substring(0, split);
+            String distance = split < 0 ? "" : row.text().substring(split + 3);
+            boolean tnt = name.startsWith("Raid TNT");
+            int accent = tnt ? Theme.DANGER : Theme.ACCENT;
+            Theme.round(graphics, 0, rowY, contentWidth, 20, Theme.EDGE);
+            graphics.fillGradient(1, rowY + 1, contentWidth - 1, rowY + 19, 0xE8162236, 0xE80A0F1A);
+            graphics.fill(1, rowY + 3, 3, rowY + 17, accent);
+            graphics.item(new ItemStack(tnt ? Items.TNT : Items.FIRE_CHARGE), 5, rowY + 2);
+            graphics.text(font, name, 25, rowY + 6, row.color(), true);
+            graphics.text(font, distance, contentWidth - font.width(distance) - 6, rowY + 6, accent, false);
+            rowY += 23;
         }
         graphics.pose().popMatrix();
         return new Bounds(x, y, width, height);

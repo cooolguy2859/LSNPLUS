@@ -41,3 +41,9 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri >/dev/null
           timeout 900 gradle --no-daemon clientTest
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LSNPlus-screenshots
+          path: '**/screenshots/*.png'

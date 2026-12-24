@@ -184,6 +184,15 @@ public class LsnClientTest implements FabricClientGameTest {
             c.waitTicks(100);
             check(cannons(c) == 0, "removed cannon is forgotten when nearby: " + cannons(c));
 
+            world.getServer().runCommand("execute at @p run summon minecraft:interaction ~ ~ ~6 {width:1.2f,height:1.2f}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~ ~2.4 ~6 {text:\"Cannon\"}");
+            world.getServer().runCommand("execute at @p run summon minecraft:tnt ~3 ~ ~3 {fuse:4000,NoGravity:1b}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~3 ~1.5 ~3 {text:\"8.9s\"}");
+            c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add " + mc.player.getName().getString()));
+            c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add OfflinePlayer"));
+            c.waitTicks(40);
+            c.takeScreenshot("hud");
+
             // HUD editor, driven by the mouse.
             c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add Someone"));
             c.runOnClient(mc -> mc.player.connection.sendCommand("enemyhud edit"));
@@ -236,6 +245,12 @@ public class LsnClientTest implements FabricClientGameTest {
                 check(page.equals(new String[] {"GENERAL", "HUD", "CANNON", "ONLINE"}[tab]), "clicking tab " + tab + " opens " + page);
                 c.takeScreenshot("menu-" + tab);
             }
+            c.runOnClient(mc -> {
+                mc.gui.setScreen(null);
+                call("dev.cannonlines.CannonLinesClient", "openAutoReconnectScreen", new Class<?>[0]);
+            });
+            c.waitTicks(10);
+            c.takeScreenshot("reconnect");
             c.runOnClient(mc -> {
                 for (var key : mc.options.keyMappings) {
                     if (key.getName().contains("cannon") || key.getName().contains("lsnplus")) {
