@@ -7,7 +7,7 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 - **Mend IQ 1.6.0** — full armor-order planning, XP bottle allocation, durability colors, inventory estimates, HUD positioning and settings. Bundled inside the LSN+ JAR.
 - **CannonLines 2.0 (26.3)** — full cannon-memory trails, slime hitboxes, placement guide, block HP controls, configurable reach (1–500), saved enemy list and HUD, player marking, distance and party pings, Auto-Reconnect, and Nether/Overworld coordinate conversion. Its code and Ping Wheel dependency are bundled into the LSN+ JAR.
 - **Auto Double Click (ported from DoubleClick 1.0.1)** — when an axe attack targets a living entity actively blocking with an offhand shield, queues one extra normal attack two client ticks later. No keybind is used.
-- **Distance Ping** — place a local visual marker at the block you're looking at with **V**. It expires automatically.
+- **CannonLines distance/party ping** — place a visual marker with **1**; party pings are shared with other CannonLines users in the same party.
 - **Phone mini-game** — local Tetris-style game using **WASD**, opened with **P**. Calls, FaceTime, camera/screenshot, browser and unrelated phone apps are excluded.
 - **Hotbar Repeat Fix** — coalesces queued hotbar key-repeat events and restores the held hotbar slot after quick taps/swaps. It follows the single master LSN+ switch.
 - **Global group chat** — persistent messages and reply references shared across LSN+ installations.
@@ -31,9 +31,13 @@ Keybinds can be changed in Minecraft's Controls settings.
 
 ## Commands
 
-- `/cannonlines` — toggle CannonLines trails.
-- `/cannondev` — developer status command, restricted to the configured developer name.
-- `/cannondev trails on|off` — control the CannonLines trails.
+- `/cannonlines [on|off|length <1-500>|flip|clear|status]` — control cannon trails and remembered cannons.
+- `/cannondev` and `/cannondev trails on|off` — LSN+ developer-only controls; the configured developer names are preserved.
+- `/cannon gui`, `/cannon reach <1-500>`, `/cannon guide on|off`, `/cannon turnon hp`, `/cannon turnoff hp` — CannonLines controls.
+- `/clafk` and `/clafk status` — toggle/check Auto-Reconnect. `/cannon afk` is intentionally not registered because Lifesteal uses `/cannon`.
+- `/cannonparty join <code>`, `/cannonparty leave`, `/cannonparty status` — party pings.
+- `/enemy add|remove|list`, `/enemyhud`, `/alerthud` — enemy and alert HUD controls.
+- `/nether <x> <z>` and `/overworld <x> <z>` — coordinate conversion.
 - `/lsnchat <message>` — send a global message.
 - `/lsnchat reply <id> <message>` — reply to a message.
 - `/lsnchat history` — request recent messages.
