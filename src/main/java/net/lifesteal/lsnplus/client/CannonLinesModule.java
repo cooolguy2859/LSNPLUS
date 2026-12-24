@@ -43,12 +43,6 @@ final class CannonLinesModule {
     static void initialize() {
         loadEnemies();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommands.literal("cannonlines").executes(context -> {
-                trailsEnabled = !CannonLinesClient.isLinesEnabled();
-                CannonLinesClient.setLinesEnabled(trailsEnabled);
-                context.getSource().sendFeedback(Component.literal("Cannon trails " + (trailsEnabled ? "ON" : "OFF")));
-                return Command.SINGLE_SUCCESS;
-            }));
             dispatcher.register(ClientCommands.literal("cannondev").executes(context -> {
                 if (!isDeveloper()) {
                     context.getSource().sendFeedback(Component.literal("You are not on the LSN+ developer list."));
