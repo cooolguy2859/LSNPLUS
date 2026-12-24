@@ -11,7 +11,6 @@ base {
 }
 
 repositories {
-    // Try the Mod Menu publisher before Maven Central to avoid transient Central rate limits.
     maven {
         name = "Terraformers"
         url = "https://maven.terraformersmc.com/releases/"
@@ -25,7 +24,6 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
     compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
-
 
 def mendIqGameVersion = project.minecraft_version
 def mendIqResourceDir = layout.buildDirectory.dir("generated/mend-iq-resources")
@@ -42,9 +40,7 @@ tasks.register("downloadMendIq") {
         source.openConnection().with {
             connectTimeout = 20000
             readTimeout = 45000
-            inputStream.withCloseable { input ->
-                destination.withOutputStream { output -> output << input }
-            }
+            inputStream.withCloseable { input -> destination.withOutputStream { output -> output << input } }
         }
         if (destination.length() < 30000) {
             throw new GradleException("Mend IQ download looks incomplete: " + destination.length() + " bytes")
@@ -52,8 +48,147 @@ tasks.register("downloadMendIq") {
     }
 }
 
-processResources.dependsOn(tasks.named("downloadMendIq"))
-tasks.matching { it.name == "sourcesJar" }.configureEach { dependsOn(tasks.named("downloadMendIq")) }
+/*
+ * Restore the exact CannonLines 0.2.0+26.3 source archive produced by its
+ * public GitHub Actions build. Only its Java/resources are merged into LSN+;
+ * its separate mod descriptor is intentionally not copied.
+ */
+def cannonLinesJavaDir = layout.buildDirectory.dir("generated/cannonlines-java")
+def cannonLinesResourcesDir = layout.buildDirectory.dir("generated/cannonlines-resources")
+sourceSets.main.java.srcDir(cannonLinesJavaDir)
+sourceSets.main.resources.srcDir(cannonLinesResourcesDir)
+
+tasks.register("restoreCannonLines26_3") {
+    outputs.dir(cannonLinesJavaDir)
+    outputs.dir(cannonLinesResourcesDir)
+    doLast {
+        File javaRoot = cannonLinesJavaDir.get().asFile
+        File resourcesRoot = cannonLinesResourcesDir.get().asFile
+        project.delete(javaRoot, resourcesRoot)
+        javaRoot.mkdirs()
+        resourcesRoot.mkdirs()
+
+        File artifactZip = layout.buildDirectory.file("downloads/cannonlines-26.3-artifact.zip").get().asFile
+        artifactZip.parentFile.mkdirs()
+        URL artifactUrl = new URL("https://api.github.com/repos/cooolguy2859/cannonlines2.0/actions/artifacts/17787702816/zip")
+        HttpURLConnection connection = (HttpURLConnection) artifactUrl.openConnection()
+        connection.instanceFollowRedirects = true
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "LSNPlus-build")
+        connection.connectTimeout = 20000
+        connection.readTimeout = 60000
+        if (connection.responseCode != 200) {
+            throw new GradleException("Could not download CannonLines source artifact: HTTP " + connection.responseCode)
+        }
+        connection.inputStream.withCloseable { input ->
+            artifactZip.withOutputStream { output -> input.transferTo(output) }
+        }
+        connection.disconnect()
+
+        File sourcesJar = new File(artifactZip.parentFile, "cannonlines-0.2.0+26.3-sources.jar")
+        new java.util.zip.ZipFile(artifactZip).withCloseable { artifact ->
+            def sourceEntry = artifact.entries().find { it.name.endsWith("-sources.jar") }
+            if (sourceEntry == null) throw new GradleException("CannonLines artifact did not contain its source JAR")
+            artifact.getInputStream(sourceEntry).withCloseable { input ->
+                sourcesJar.withOutputStream { output -> input.transferTo(output) }
+            }
+        }
+
+        new java.util.zip.ZipFile(sourcesJar).withCloseable { sourceZip ->
+            sourceZip.entries().each { entry ->
+                if (entry.directory) return
+                String name = entry.name
+                if (name == "fabric.mod.json" || name == "META-INF/MANIFEST.MF") return
+                File root = name.endsWith(".java") ? javaRoot : resourcesRoot
+                File target = new File(root, name)
+                target.parentFile.mkdirs()
+                sourceZip.getInputStream(entry).withCloseable { input ->
+                    target.withOutputStream { output -> input.transferTo(output) }
+                }
+            }
+        }
+
+        def patch = { String relativePath, Closure transform ->
+            File file = new File(javaRoot, relativePath)
+            if (!file.isFile()) throw new GradleException("Missing CannonLines source: " + relativePath)
+            String original = file.getText("UTF-8")
+            String updated = transform(original)
+            if (updated == original) throw new GradleException("CannonLines integration patch did not change " + relativePath)
+            file.setText(updated, "UTF-8")
+        }
+
+        patch("dev/cannonlines/CannonLinesClient.java") { String s ->
+            s = s.replace("package dev.cannonlines;\n", "package dev.cannonlines;\n\nimport net.lifesteal.lsnplus.client.LSNPlusClient;\n")
+            s = s.replace("    private boolean enabled = true;\n", "    private static CannonLinesClient instance;\n    private boolean enabled = true;\n")
+            s = s.replace("    public void onInitializeClient() {\n        enabled = Settings.bool(\"lines.on\", true);\n", "    public void onInitializeClient() {\n        instance = this;\n        enabled = Settings.bool(\"lines.on\", true);\n")
+            s = s.replace("        Hud.register(() -> true, java.util.List::of);",
+                "        Hud.register(LSNPlusClient::isEnabled, () -> LSNPlusClient.isEnabled() ? Detection.rows(Minecraft.getInstance()) : java.util.List.of());")
+            s = s.replace("(graphics, delta) -> PingMarkers.render(graphics, pingPosition, partyClient));",
+                "(graphics, delta) -> { if (LSNPlusClient.isEnabled()) PingMarkers.render(graphics, pingPosition, partyClient); });")
+            s = s.replace("            HudCommands.register(dispatcher, () -> enabled, on -> enabled = on, DEFAULT_LINE_LENGTH);",
+                "            HudCommands.register(dispatcher, () -> enabled && LSNPlusClient.isEnabled(), on -> { if (LSNPlusClient.isEnabled()) enabled = on; }, DEFAULT_LINE_LENGTH);")
+            def localIntercept = """        // Handle this locally so a server-side /cannon command cannot swallow it.
+        ClientSendMessageEvents.ALLOW_COMMAND.register(command -> {
+            String normalized = command.startsWith("/") ? command.substring(1) : command;
+            if (normalized.trim().equalsIgnoreCase("cannon afk")) {
+                autoReconnect.toggle(Minecraft.getInstance());
+                return false;
+            }
+            return true;
+        });
+"""
+            s = s.replace("import net.fabricmc.fabric.api.client.message.v1.ClientSendMessageEvents;\n", "")
+            s = s.replace(localIntercept, "")
+            s = s.replace("""                .then(ClientCommands.literal("afk").executes(ctx -> {
+                    autoReconnect.toggle(Minecraft.getInstance());
+                    return Command.SINGLE_SUCCESS;
+                }))
+""", "")
+            s = s.replace("""    private void onTick(Minecraft client) {
+        autoReconnect.tick(client);
+""", """    private void onTick(Minecraft client) {
+        if (!LSNPlusClient.isEnabled()) {
+            autoReconnect.disable();
+            return;
+        }
+        autoReconnect.tick(client);
+""")
+            s = s.replace("    public static UUID getMarkedPlayerId() { return markedPlayerId; }",
+"""    public static UUID getMarkedPlayerId() { return LSNPlusClient.isEnabled() ? markedPlayerId : null; }
+
+    public static boolean isLinesEnabled() { return instance != null && instance.enabled; }
+    public static void setLinesEnabled(boolean value) {
+        if (instance != null) instance.enabled = value;
+        Settings.set("lines.on", value);
+    }
+    public static void setPlacementGuideEnabled(boolean value) {
+        if (instance != null) instance.placementGuideEnabled = value;
+    }""")
+            return s
+        }
+
+        patch("dev/cannonlines/Hud.java") { String s ->
+            s = s.replace("package dev.cannonlines;\n", "package dev.cannonlines;\n\nimport net.lifesteal.lsnplus.client.LSNPlusClient;\n")
+            s = s.replace("if (editing(client) || !Panel.ENEMY.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ENEMY.on()")
+            s = s.replace("if (editing(client) || !Panel.ALERTS.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ALERTS.on()")
+            return s
+        }
+
+        patch("dev/cannonlines/HudCommands.java") { String s ->
+            int start = s.indexOf('        dispatcher.register(ClientCommands.literal("cannonlines")')
+            if (start < 0) return s
+            int end = s.indexOf('\n    }', start)
+            if (end < 0) throw new GradleException("Could not locate end of CannonLines /cannonlines command block")
+            return s.substring(0, start) + s.substring(end)
+        }
+    }
+}
+
+processResources.dependsOn(tasks.named("downloadMendIq"), tasks.named("restoreCannonLines26_3"))
+tasks.named("compileJava").configure { dependsOn(tasks.named("restoreCannonLines26_3")) }
+tasks.matching { it.name == "sourcesJar" }.configureEach {
+    dependsOn(tasks.named("downloadMendIq"), tasks.named("restoreCannonLines26_3"))
+}
 
 processResources {
     inputs.property "version", project.version
