@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "lsnplus",
-  "version": "0.3.9",
+  "version": "${version}",
   "name": "LSN+",
   "description": "Combined Lifesteal.net Fabric client mod.",
   "authors": [
