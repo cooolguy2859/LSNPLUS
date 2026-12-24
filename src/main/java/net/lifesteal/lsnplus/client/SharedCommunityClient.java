@@ -144,7 +144,7 @@ final class SharedCommunityClient {
         JsonObject body = new JsonObject();
         body.addProperty("action", action);
         body.addProperty("playerName", clean);
-        body.addProperty("playerUuid", client.player.getUUID().toString());
+        body.addProperty("actor", client.player.getName().getString());
         post(client, "/api/v1/enemies", body,
                 action.equals("add") ? "Added " + clean + " to the global enemy list."
                         : "Removed " + clean + " from the global enemy list.", false);
