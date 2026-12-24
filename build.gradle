@@ -240,6 +240,51 @@ tasks.register("restoreCannonLines26_3") {
             }
         }
 
+        patch("dev/cannonlines/CannonLinesClient.java") { String s ->
+            s = s.replace("    private static volatile UUID markedPlayerId;\n",
+                "    private static volatile UUID markedPlayerId;\n    private static final long MARK_DURATION_TICKS = 20L * 60L * 20L;\n    private long markedUntilTick = 0L;\n")
+            s = s.replace("        if (client.world == null || client.player == null) {\n            markedPlayerId = null;",
+                "        if (client.world == null || client.player == null) {\n            markedPlayerId = null;\n            markedUntilTick = 0L;")
+            s = s.replace("        if (client.crosshairTarget instanceof EntityHitResult entityHit\n            && entityHit.getEntity() instanceof PlayerEntity target\n            && target != client.player) {",
+                """        PlayerEntity target = findMarkTarget(client, 40.0);
+        if (target != null && target != client.player) {""")
+            s = s.replace("                markedPlayerId = target.getUuid();\n                markedPlayerWasGlowing = target.isGlowing();",
+                "                markedPlayerId = target.getUuid();\n                markedUntilTick = client.world.getTime() + MARK_DURATION_TICKS;\n                markedPlayerWasGlowing = target.isGlowing();")
+            s = s.replace("        if (target == null || !target.isAlive()) {\n            markedPlayerId = null;\n            return;\n        }",
+                """        if (client.world.getTime() >= markedUntilTick || (target != null && !target.isAlive())) {
+            markedPlayerId = null;
+            markedUntilTick = 0L;
+            return;
+        }""")
+            s = s.replace("        markedPlayerId = null;\n        markedPlayerWasGlowing = false;",
+                "        markedPlayerId = null;\n        markedUntilTick = 0L;\n        markedPlayerWasGlowing = false;")
+            String helper = """
+    private PlayerEntity findMarkTarget(MinecraftClient client, double maxDistance) {
+        Vec3d start = client.player.getCameraPosVec(1.0F);
+        Vec3d look = client.player.getRotationVec(1.0F).normalize();
+        Vec3d end = start.add(look.multiply(maxDistance));
+        Box scan = client.player.getBoundingBox().stretch(look.multiply(maxDistance)).expand(1.0);
+        PlayerEntity best = null;
+        double bestDistance = maxDistance * maxDistance;
+        for (Entity candidate : client.world.getOtherEntities(client.player, scan,
+                e -> e instanceof PlayerEntity && e.isAlive())) {
+            Box box = candidate.getBoundingBox().expand(0.3);
+            var hit = box.raycast(start, end);
+            if (hit.isEmpty()) continue;
+            double distance = start.squaredDistanceTo(hit.get());
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = (PlayerEntity) candidate;
+            }
+        }
+        return best;
+    }
+
+"""
+            s = s.replace("    private void updateMarkedPlayer(MinecraftClient client) {", helper + "    private void updateMarkedPlayer(MinecraftClient client) {")
+            return s
+        }
+
         patch("dev/cannonlines/AutoReconnectManager.java") { String s ->
             def oldGuard = """        if (!isTransientNetworkFailure(disconnectedScreen)) {
             disable();
