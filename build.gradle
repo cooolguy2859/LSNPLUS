@@ -436,7 +436,7 @@ final class Detection {
         for (Entity entity : client.level.getEntities(center, search, candidate -> isCannon(client, candidate))) {
             if (center.distanceToSqr(entity) <= SAME_CANNON_RADIUS_SQUARED) count++;
         }
-        return Math.max(1, count);
+        return 1 + count; // count excludes the representative entity passed to getEntities().
     }
 
     static List<Hud.Row> rows(Minecraft client) {
