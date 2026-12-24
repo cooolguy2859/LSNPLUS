@@ -1,16 +1,22 @@
 # LSN+ Community Backend
 
-This Worker provides one shared chat and enemy list for all LSN+ clients, regardless of which Minecraft server they are playing on.
+Deployed Cloudflare Worker: https://lsnplus-community.firewolfjm10.workers.dev
+Health route: /api/v1/health
+
+Cloudflare D1 database: lsnplus-community
+
+## API
+- GET/POST /api/v1/enemies — shared enemy list.
+- GET/POST /api/v1/chat — global LSN+ chat.
+- POST /api/v1/admin/ban — add a global LSN+ ban record.
+- POST /api/v1/admin/unban — remove a global LSN+ ban record.
+- POST /api/v1/admin/whitelist — add/remove/list whitelist entries using action add, remove, or list.
+- POST /api/v1/admin/devs — add/remove/list developer records using action add, remove, or list.
+
+Admin routes require actor="_______R________" and the owner admin key in the x-lsn-admin-key header. The client integration must keep that key private and send it only for owner actions. Developer-specific credentials and client-side command integration are a follow-up; a database developer record alone does not grant a secure authenticated session.
 
 ## Deploy
+Run the D1 schema from this folder and deploy the Worker with Wrangler. Keep the database ID in wrangler.toml aligned with the Cloudflare resource.
 
-1. Install Node.js and Wrangler.
-2. Create a Cloudflare D1 database.
-3. Apply the schema: `wrangler d1 execute lsnplus-community --file=./schema.sql`.
-4. Put the database ID in `wrangler.toml`.
-5. Deploy with `wrangler deploy`.
-6. Copy the Worker URL into the LSN+ client config.
-
-The endpoint is public by design so mod clients can reach it from any server. The Worker validates lengths and data shapes, applies per-client request throttling, and stores chat messages and enemy names in D1. Usernames and UUIDs are Minecraft identifiers supplied by the client; do not use real names or passwords as chat identities.
-
-This service is not deployed by committing the code. It must be deployed to a Cloudflare account before global features can work.
+## Important limits
+These are LSN+ community moderation records. They do not ban or whitelist players on Lifesteal Network itself. That requires an authorized server-side plugin or API. Minecraft usernames supplied by an untrusted client are not proof of identity; do not treat the client username check alone as secure authentication.
