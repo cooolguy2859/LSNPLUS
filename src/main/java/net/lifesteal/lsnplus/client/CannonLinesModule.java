@@ -16,6 +16,8 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 
@@ -136,11 +138,10 @@ final class CannonLinesModule {
             return;
         }
 
-        while (pingKey.consumeClick()) createPing(client);
         updatePing(client);
         updateEnemyGlow(client);
         updateTrackedEntityOutlines(client);
-        if (trailsEnabled && currentTick % SCAN_TICKS == 0) renderCannons(client);
+        if (trailsEnabled && CannonLinesClient.isLinesEnabled() && currentTick % SCAN_TICKS == 0) renderCannons(client);
         if (hitBlockEnabled && currentTick % 2 == 0) markTargetBlock(client);
     }
 
@@ -198,13 +199,37 @@ final class CannonLinesModule {
         if (entities == null) return;
         double px = number(client.player, "getX"), py = number(client.player, "getY"),
                 pz = number(client.player, "getZ");
+
+        // A single cannon can expose more than one interaction hitbox. Group nearby
+        // hitboxes before drawing so one physical cannon produces one marker/trail.
+        List<Object> candidates = new ArrayList<>();
         for (Object entity : entities) {
             if (!isInteractionEntity(entity) || !bool(entity, "isAlive")) continue;
             double ex = number(entity, "getX"), ey = number(entity, "getY"), ez = number(entity, "getZ");
-            double dxp = ex-px, dyp = ey-py, dzp = ez-pz;
-            if (dxp*dxp+dyp*dyp+dzp*dzp > MAX_DISTANCE*MAX_DISTANCE) continue;
-            if (!hasCannonLabel(entity, entities)) continue;
+            double dx = ex - px, dy = ey - py, dz = ez - pz;
+            if (dx*dx + dy*dy + dz*dz > MAX_DISTANCE*MAX_DISTANCE) continue;
+            if (hasCannonLabel(entity, entities)) candidates.add(entity);
+        }
 
+        List<List<Object>> groups = new ArrayList<>();
+        for (Object candidate : candidates) {
+            List<Object> match = null;
+            for (List<Object> group : groups) {
+                if (distanceSquared(group.get(0), candidate) <= 1.5 * 1.5) {
+                    match = group;
+                    break;
+                }
+            }
+            if (match == null) {
+                match = new ArrayList<>();
+                groups.add(match);
+            }
+            match.add(candidate);
+        }
+
+        for (List<Object> group : groups) {
+            Object entity = group.get(0);
+            double ex = number(entity, "getX"), ey = number(entity, "getY"), ez = number(entity, "getZ");
             Object box = invoke(entity, "getBoundingBox");
             double minX = box == null ? ex-0.5 : number(box, "minX", "getMinX");
             double minY = box == null ? ey : number(box, "minY", "getMinY");
@@ -222,7 +247,6 @@ final class CannonLinesModule {
             double length = Math.sqrt(direction.x*direction.x + direction.z*direction.z);
             if (length < 0.0001) continue;
             double dx = direction.x/length, dz = direction.z/length;
-            // Start just beyond the front face of the interaction hitbox.
             double halfDepth = Math.abs(dx)*(maxX-minX)*0.5 + Math.abs(dz)*(maxZ-minZ)*0.5;
             double sx = ex + dx*(halfDepth+0.08);
             double sz = ez + dz*(halfDepth+0.08);
@@ -231,6 +255,13 @@ final class CannonLinesModule {
                 spawnParticle(level, "END_ROD", sx+dx*distance, sy, sz+dz*distance, 0, 0, 0);
             }
         }
+    }
+
+    private static double distanceSquared(Object a, Object b) {
+        double dx = number(a, "getX") - number(b, "getX");
+        double dy = number(a, "getY") - number(b, "getY");
+        double dz = number(a, "getZ") - number(b, "getZ");
+        return dx*dx + dy*dy + dz*dz;
     }
 
     private static boolean isInteractionEntity(Object entity) {
@@ -297,10 +328,6 @@ final class CannonLinesModule {
         if (pingTicks==0) send(client,"Distance ping expired.");
     }
 
-    private static boolean isSlime(Object entity) {
-        Object type=invoke(entity,"getType");
-        return (entity.getClass().getName()+" "+String.valueOf(type)).toLowerCase().contains("slime");
-    }
     private static Vec viewVector(Object entity) {
         Object v=invoke(entity,new String[]{"getViewVector","getLookAngle","getRotationVec"},1.0F);
         if(v==null) v=invoke(entity,"getViewVector");
