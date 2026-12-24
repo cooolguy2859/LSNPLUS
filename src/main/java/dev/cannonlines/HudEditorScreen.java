@@ -1,5 +1,6 @@
 package dev.cannonlines;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import java.util.EnumMap;
 import java.util.Map;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -121,7 +122,7 @@ final class HudEditorScreen extends Screen {
     @Override
     public boolean mouseClicked(MouseButtonEvent click, boolean doubleClick) {
         Hud.Panel panel = panelAt(click.x(), click.y());
-        if (click.button() == 0 && panel != null) {
+        if (click.button() == InputConstants.MOUSE_BUTTON_LEFT && panel != null) {
             selected = panel;
             Hud.Bounds b = bounds.get(panel);
             resizeEdge = edgeAt(b, click.x(), click.y());

@@ -221,6 +221,16 @@ public class LsnClientTest implements FabricClientGameTest {
                     return screen.children().stream().allMatch(child -> !(child instanceof AbstractWidget widget)
                         || widget.getX() >= 0 && widget.getY() >= 0 && widget.getRight() <= screen.width && widget.getBottom() <= screen.height);
                 }), "control center tab " + tab + " fits the window");
+                String page = c.computeOnClient(mc -> {
+                    try {
+                        var field = mc.gui.screen().getClass().getDeclaredField("page");
+                        field.setAccessible(true);
+                        return String.valueOf(field.get(mc.gui.screen()));
+                    } catch (ReflectiveOperationException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                check(page.equals(new String[] {"GENERAL", "HUD", "CANNON", "ONLINE"}[tab]), "clicking tab " + tab + " opens " + page);
                 c.takeScreenshot("menu-" + tab);
             }
             c.runOnClient(mc -> {
