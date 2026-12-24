@@ -49,9 +49,8 @@ tasks.register("downloadMendIq") {
 }
 
 /*
- * Restore the exact CannonLines 0.2.0+26.3 source archive produced by its
- * public GitHub Actions build. Only its Java/resources are merged into LSN+;
- * its separate mod descriptor is intentionally not copied.
+ * Restore the exact CannonLines 26.3 source project from its immutable public
+ * source-payload commit. This avoids relying on expiring/private Actions artifacts.
  */
 def cannonLinesJavaDir = layout.buildDirectory.dir("generated/cannonlines-java")
 def cannonLinesResourcesDir = layout.buildDirectory.dir("generated/cannonlines-resources")
@@ -68,44 +67,99 @@ tasks.register("restoreCannonLines26_3") {
         javaRoot.mkdirs()
         resourcesRoot.mkdirs()
 
-        File artifactZip = layout.buildDirectory.file("downloads/cannonlines-26.3-artifact.zip").get().asFile
-        artifactZip.parentFile.mkdirs()
-        URL artifactUrl = new URL("https://api.github.com/repos/cooolguy2859/cannonlines2.0/actions/artifacts/17787702816/zip")
-        HttpURLConnection connection = (HttpURLConnection) artifactUrl.openConnection()
-        connection.instanceFollowRedirects = true
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.setRequestProperty("User-Agent", "LSNPlus-build")
-        connection.connectTimeout = 20000
-        connection.readTimeout = 60000
-        if (connection.responseCode != 200) {
-            throw new GradleException("Could not download CannonLines source artifact: HTTP " + connection.responseCode)
-        }
-        connection.inputStream.withCloseable { input ->
-            artifactZip.withOutputStream { output -> input.transferTo(output) }
-        }
-        connection.disconnect()
+        File downloadDir = layout.buildDirectory.dir("downloads/cannonlines-source").get().asFile
+        File restoreRoot = new File(downloadDir, "restored")
+        downloadDir.mkdirs()
+        project.delete(restoreRoot)
+        restoreRoot.mkdirs()
 
-        File sourcesJar = new File(artifactZip.parentFile, "cannonlines-0.2.0+26.3-sources.jar")
-        new java.util.zip.ZipFile(artifactZip).withCloseable { artifact ->
-            def sourceEntry = artifact.entries().find { it.name.endsWith("-sources.jar") }
-            if (sourceEntry == null) throw new GradleException("CannonLines artifact did not contain its source JAR")
-            artifact.getInputStream(sourceEntry).withCloseable { input ->
-                sourcesJar.withOutputStream { output -> input.transferTo(output) }
-            }
-        }
-
-        new java.util.zip.ZipFile(sourcesJar).withCloseable { sourceZip ->
-            sourceZip.entries().each { entry ->
-                if (entry.directory) return
-                String name = entry.name
-                if (name == "fabric.mod.json" || name == "META-INF/MANIFEST.MF") return
-                File root = name.endsWith(".java") ? javaRoot : resourcesRoot
-                File target = new File(root, name)
-                target.parentFile.mkdirs()
-                sourceZip.getInputStream(entry).withCloseable { input ->
-                    target.withOutputStream { output -> input.transferTo(output) }
+        String[] hashes = [
+            "c31b97b88bdd83cd188016285665ca52ee68727539c1c56e7b99856eb92863c1",
+            "93a0b37bed61cc08f648829bdcd8eba7d631e707f80e9e4e78dc867725154485",
+            "8ff83b35cd4beff9b47566dc6ce667a250f0b0d64668a4ffe18352c4c5239ae5",
+            "c1b8d33a72aba02bc65927edfbc8e5c03addecadb41fb2b6eab6e749b14abd56",
+            "267be2396b66d05d9b2a2d4239aa127789933f849ba71b61c85a6aadd8c2420e",
+            "2ef8fc2962605344972124d308af9f66b85605517276495a7cf5403d5ff66c75",
+            "7e9dd8593924a42aaf4e7d79a9a8e4e715b49a3ac56a26a540772dde6fefa6b6",
+            "7fb06457437b204ba81598d5bfe23bd96ab85d89cc184c2300ec6c3544e4aa58",
+            "2855f3b9a4814899fdfd511c223880f8eabf9919af17e1312704fb046bbab0d9",
+            "c77415e2aa876e4221160ed6d445b171088b8c411ac95b1828870cab280509b0"
+        ]
+        File encoded = new File(downloadDir, "source.b64")
+        encoded.withOutputStream { output ->
+            hashes.eachWithIndex { expectedHash, index ->
+                String fileName = String.format("%03d.txt", index)
+                URL source = new URL("https://raw.githubusercontent.com/cooolguy2859/cannonlines2.0/6084280e97b6326ae7514e8b2ae9d92031c88d3b/payload/" + fileName)
+                HttpURLConnection connection = (HttpURLConnection) source.openConnection()
+                connection.instanceFollowRedirects = true
+                connection.setRequestProperty("User-Agent", "LSNPlus-build")
+                connection.connectTimeout = 20000
+                connection.readTimeout = 60000
+                if (connection.responseCode != 200) {
+                    throw new GradleException("Could not download CannonLines source segment " + fileName + ": HTTP " + connection.responseCode)
                 }
+                byte[] bytes = connection.inputStream.withCloseable { it.bytes }
+                connection.disconnect()
+                String actualHash = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(bytes).encodeHex().toString()
+                if (actualHash != expectedHash) {
+                    throw new GradleException("CannonLines source segment checksum mismatch: " + fileName)
+                }
+                output.write(bytes)
             }
+        }
+
+        String encodedHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(encoded.bytes).encodeHex().toString()
+        if (encodedHash != "0ae67c36278349a3005ea2ca096aeb9a056b4b0282a90bd201bd1e8ddac54b47") {
+            throw new GradleException("CannonLines source payload checksum mismatch")
+        }
+
+        File archive = new File(downloadDir, "CannonLines-build-payload.tar.gz")
+        archive.bytes = java.util.Base64.decoder.decode(encoded.bytes)
+        File tarListing = new File(downloadDir, "tar-list.txt")
+        Process tar = new ProcessBuilder("tar", "-xzf", archive.absolutePath, "-C", restoreRoot.absolutePath)
+            .redirectErrorStream(true).start()
+        String tarOutput = tar.inputStream.getText("UTF-8")
+        if (tar.waitFor() != 0) {
+            throw new GradleException("Could not restore CannonLines source archive: " + tarOutput)
+        }
+
+        File originalJava = new File(restoreRoot, "src/main/java")
+        File originalResources = new File(restoreRoot, "src/main/resources")
+        if (!originalJava.isDirectory() || !originalResources.isDirectory()) {
+            throw new GradleException("Restored CannonLines source project is missing src/main/java or src/main/resources")
+        }
+        project.copy {
+            from originalJava
+            into javaRoot
+        }
+        project.copy {
+            from originalResources
+            into resourcesRoot
+            exclude "fabric.mod.json"
+            exclude "META-INF/MANIFEST.MF"
+        }
+
+        File pingWheel = new File(resourcesRoot, "META-INF/jars/Ping-Wheel-1.13.1-fabric-26.3.jar")
+        pingWheel.parentFile.mkdirs()
+        URL pingUrl = new URL("https://github.com/LukenSkyne/Minecraft-Ping-Wheel/releases/download/v1.13.1-fabric-26.3/Ping-Wheel-1.13.1-fabric-26.3.jar")
+        HttpURLConnection pingConnection = (HttpURLConnection) pingUrl.openConnection()
+        pingConnection.instanceFollowRedirects = true
+        pingConnection.setRequestProperty("User-Agent", "LSNPlus-build")
+        pingConnection.connectTimeout = 20000
+        pingConnection.readTimeout = 60000
+        if (pingConnection.responseCode != 200) {
+            throw new GradleException("Could not download Ping Wheel dependency: HTTP " + pingConnection.responseCode)
+        }
+        pingConnection.inputStream.withCloseable { input ->
+            pingWheel.withOutputStream { output -> input.transferTo(output) }
+        }
+        pingConnection.disconnect()
+        String pingHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(pingWheel.bytes).encodeHex().toString()
+        if (pingHash != "94e65139a01928a53486f7b0ecaa7141ec4482ff66b720720a33bfe2de66d073") {
+            throw new GradleException("Ping Wheel dependency checksum mismatch")
         }
 
         def patch = { String relativePath, Closure transform ->
@@ -173,7 +227,6 @@ tasks.register("restoreCannonLines26_3") {
             s = s.replace("if (editing(client) || !Panel.ALERTS.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ALERTS.on()")
             return s
         }
-
     }
 }
 
