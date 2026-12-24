@@ -6,4 +6,4 @@ pluginManagement {
     }
 }
 
-rootProject.name = "LSNPlus"
+rootProject.name = "LSN+"
