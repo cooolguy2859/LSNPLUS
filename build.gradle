@@ -252,16 +252,6 @@ tasks.register("restoreCannonLines26_3") {
             return s
         }
 
-        File cannonLinesLang = new File(resourcesRoot, "assets/cannonlines/lang/en_us.json")
-        if (cannonLinesLang.isFile()) {
-            String lang = cannonLinesLang.getText("UTF-8")
-            if (!lang.contains("key.cannonlines.auto_reconnect_toggle")) {
-                lang = lang.replace('"key.cannonlines.auto_reconnect_menu": "Open Auto-Reconnect Menu"',
-                    '"key.cannonlines.auto_reconnect_menu": "Open Auto-Reconnect Menu",\n  "key.cannonlines.auto_reconnect_toggle": "Toggle Auto-Reconnect"')
-                cannonLinesLang.setText(lang, "UTF-8")
-            }
-        }
-
         patch("dev/cannonlines/Hud.java") { String s ->
             s = s.replace("package dev.cannonlines;\n", "package dev.cannonlines;\n\nimport net.lifesteal.lsnplus.client.LSNPlusClient;\n")
             s = s.replace("if (editing(client) || !Panel.ENEMY.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ENEMY.on()")
