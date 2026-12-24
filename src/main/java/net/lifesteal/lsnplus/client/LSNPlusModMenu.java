@@ -133,19 +133,15 @@ public final class LSNPlusModMenu implements ModMenuApi {
                             CannonLinesClient::openAutoReconnectScreen, x + 12, y + 42, w - 24);
                 }
                 case ONLINE -> {
-                    card(y, 112, "GLOBAL CHAT", "Share messages with other LSN+ users.");
+                    card(y, 86, "GLOBAL CHAT", "Share messages with other LSN+ users.");
                     smallText("/lsnchat <message>       /lsnchat history",
                             x + 12, y + 48);
-                    smallText("/lsnchat reply <id> <message>",
-                            x + 12, y + 68);
-                    y += 124;
-                    card(y, 112, "SHARED ENEMY LIST", "Add or remove names from the connected shared list.");
-                    smallText("/lsnenemy add <player>       /lsnenemy remove <player>",
+                    y += 98;
+                    card(y, 86, "SHARED ENEMY LIST", "Manage names on the connected shared list.");
+                    smallText("/lsnenemy add <player>   /lsnenemy remove <player>",
                             x + 12, y + 48);
-                    smallText("/lsnenemy list",
-                            x + 12, y + 68);
-                    y += 124;
-                    card(y, 70, "LOCAL CONFIG", "Your personal settings and keybinds stay on this device.");
+                    y += 98;
+                    card(y, 72, "LOCAL CONFIG", "Settings and keybinds stay on this device.");
                     smallText("Online features require a working connection to the LSN+ service.",
                             x + 12, y + 46);
                 }
@@ -257,15 +253,13 @@ public final class LSNPlusModMenu implements ModMenuApi {
                     card(y, 82, "AUTO-RECONNECT", "View status, last server and reconnect attempts.");
                 }
                 case ONLINE -> {
-                    card(y, 112, "GLOBAL CHAT", "Share messages with other LSN+ users.");
+                    card(y, 86, "GLOBAL CHAT", "Share messages with other LSN+ users.");
                     smallText("/lsnchat <message>       /lsnchat history", x + 12, y + 48);
-                    smallText("/lsnchat reply <id> <message>", x + 12, y + 68);
-                    y += 124;
-                    card(y, 112, "SHARED ENEMY LIST", "Add or remove names from the connected shared list.");
-                    smallText("/lsnenemy add <player>       /lsnenemy remove <player>", x + 12, y + 48);
-                    smallText("/lsnenemy list", x + 12, y + 68);
-                    y += 124;
-                    card(y, 70, "LOCAL CONFIG", "Your personal settings and keybinds stay on this device.");
+                    y += 98;
+                    card(y, 86, "SHARED ENEMY LIST", "Manage names on the connected shared list.");
+                    smallText("/lsnenemy add <player>   /lsnenemy remove <player>", x + 12, y + 48);
+                    y += 98;
+                    card(y, 72, "LOCAL CONFIG", "Settings and keybinds stay on this device.");
                     smallText("Online features require a working connection to the LSN+ service.", x + 12, y + 46);
                 }
             }
