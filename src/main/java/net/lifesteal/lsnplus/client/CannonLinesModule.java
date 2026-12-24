@@ -43,6 +43,8 @@ final class CannonLinesModule {
     private CannonLinesModule() { }
 
     static void initialize() {
+        trailsEnabled = dev.cannonlines.Settings.bool("module.trails", true);
+        hitBlockEnabled = dev.cannonlines.Settings.bool("module.hit_block", true);
         loadEnemies();
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(ClientCommands.literal("cannondev").executes(context -> {
@@ -104,6 +106,21 @@ final class CannonLinesModule {
                         return Command.SINGLE_SUCCESS;
                     })));
         });
+    }
+
+    static boolean isTrailsEnabled() { return trailsEnabled; }
+
+    static void setTrailsEnabled(boolean enabled) {
+        trailsEnabled = enabled;
+        dev.cannonlines.Settings.set("module.trails", enabled);
+    }
+
+    static boolean isHitBlockEnabled() { return hitBlockEnabled; }
+
+    static void setHitBlockEnabled(boolean enabled) {
+        hitBlockEnabled = enabled;
+        dev.cannonlines.Settings.set("module.hit_block", enabled);
+        dev.cannonlines.CannonLinesClient.setPlacementGuideEnabled(enabled);
     }
 
     private static boolean isDeveloper() {
