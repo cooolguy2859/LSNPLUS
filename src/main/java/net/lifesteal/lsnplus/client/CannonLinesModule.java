@@ -139,7 +139,7 @@ final class CannonLinesModule {
         while (pingKey.consumeClick()) createPing(client);
         updatePing(client);
         updateEnemyGlow(client);
-        if (trailsEnabled && currentTick % SCAN_TICKS == 0) renderSlimeTrails(client);
+        if (trailsEnabled && currentTick % SCAN_TICKS == 0) renderCannons(client);
         if (hitBlockEnabled && currentTick % 2 == 0) markTargetBlock(client);
     }
 
@@ -166,32 +166,92 @@ final class CannonLinesModule {
         }
     }
 
-    private static void renderSlimeTrails(Minecraft client) {
+    /**
+     * Lifesteal cannons are represented by minecraft:interaction entities.
+     * A nearby text-display/name label containing "Cannon" is used to distinguish
+     * them from unrelated interaction entities.
+     */
+    private static void renderCannons(Minecraft client) {
         Object level = getLevel(client);
-        Object player = client.player;
         Iterable<?> entities = iterable(level, "entitiesForRendering", "getAllEntities");
         if (entities == null) return;
-        double px = number(player, "getX"), py = number(player, "getY"), pz = number(player, "getZ");
-        int phase = (tick / SCAN_TICKS) % 4, index = 0;
+        double px = number(client.player, "getX"), py = number(client.player, "getY"),
+                pz = number(client.player, "getZ");
         for (Object entity : entities) {
-            if (entity == player || !isSlime(entity) || !bool(entity, "isAlive")) continue;
+            if (!isInteractionEntity(entity) || !bool(entity, "isAlive")) continue;
             double ex = number(entity, "getX"), ey = number(entity, "getY"), ez = number(entity, "getZ");
             double dxp = ex-px, dyp = ey-py, dzp = ez-pz;
             if (dxp*dxp+dyp*dyp+dzp*dzp > MAX_DISTANCE*MAX_DISTANCE) continue;
+            if (!hasCannonLabel(entity, entities)) continue;
+
+            Object box = invoke(entity, "getBoundingBox");
+            double minX = box == null ? ex-0.5 : number(box, "minX", "getMinX");
+            double minY = box == null ? ey : number(box, "minY", "getMinY");
+            double minZ = box == null ? ez-0.5 : number(box, "minZ", "getMinZ");
+            double maxX = box == null ? ex+0.5 : number(box, "maxX", "getMaxX");
+            double maxY = box == null ? ey+1.0 : number(box, "maxY", "getMaxY");
+            double maxZ = box == null ? ez+0.5 : number(box, "maxZ", "getMaxZ");
+            if (tick % 2 == 0) renderBoxEdges(level, minX, minY, minZ, maxX, maxY, maxZ);
+
             Vec direction = viewVector(entity);
-            if (direction == null) continue;
-            double angle = Math.atan2(direction.z, direction.x);
-            double snapped = Math.rint(angle / (Math.PI/4.0)) * (Math.PI/4.0);
-            double dx = Math.cos(snapped), dz = Math.sin(snapped);
-            double halfWidth = Math.max(0.45, number(entity, "getBbWidth", "getWidth")*0.5);
-            double centerY = ey + number(entity, "getBbHeight", "getHeight")*0.55;
-            double rearX = ex-dx*(halfWidth+0.08), rearZ = ez-dz*(halfWidth+0.08);
-            int sample = 0;
-            for (double distance=0; distance<=TRAIL_LENGTH; distance+=TRAIL_SPACING) {
-                if ((sample++ + phase + index) % 4 != 0) continue;
-                spawnParticle(level, "END_ROD", rearX-dx*distance, centerY, rearZ-dz*distance, 0,0,0);
+            if (direction == null) {
+                double yaw = Math.toRadians(number(entity, "getYRot", "getYaw"));
+                direction = new Vec(-Math.sin(yaw), 0, Math.cos(yaw));
             }
-            index++;
+            double length = Math.sqrt(direction.x*direction.x + direction.z*direction.z);
+            if (length < 0.0001) continue;
+            double dx = direction.x/length, dz = direction.z/length;
+            // Start just beyond the front face of the interaction hitbox.
+            double halfDepth = Math.abs(dx)*(maxX-minX)*0.5 + Math.abs(dz)*(maxZ-minZ)*0.5;
+            double sx = ex + dx*(halfDepth+0.08);
+            double sz = ez + dz*(halfDepth+0.08);
+            double sy = (minY+maxY)*0.5;
+            for (double distance=0; distance<=TRAIL_LENGTH; distance+=TRAIL_SPACING) {
+                spawnParticle(level, "END_ROD", sx+dx*distance, sy, sz+dz*distance, 0, 0, 0);
+            }
+        }
+    }
+
+    private static boolean isInteractionEntity(Object entity) {
+        Object type = invoke(entity, "getType");
+        String id = String.valueOf(type).toLowerCase();
+        return id.contains("minecraft:interaction") || id.endsWith(":interaction");
+    }
+
+    private static boolean hasCannonLabel(Object target, Iterable<?> entities) {
+        double x = number(target, "getX"), y = number(target, "getY"), z = number(target, "getZ");
+        for (Object candidate : entities) {
+            if (candidate == target) continue;
+            String className = candidate.getClass().getName().toLowerCase();
+            if (!className.contains("textdisplay") && !className.contains("text_display")
+                    && !className.contains("armorstand")) continue;
+            String label = String.valueOf(invoke(candidate, "getText")) + " "
+                    + String.valueOf(invoke(candidate, "getCustomName")) + " "
+                    + String.valueOf(invoke(candidate, "getName"));
+            if (!label.toLowerCase().contains("cannon")) continue;
+            double dx = number(candidate, "getX")-x, dy = number(candidate, "getY")-y,
+                    dz = number(candidate, "getZ")-z;
+            if (dx*dx+dy*dy+dz*dz <= 25.0) return true;
+        }
+        return false;
+    }
+
+    private static void renderBoxEdges(Object level, double minX, double minY, double minZ,
+                                       double maxX, double maxY, double maxZ) {
+        double[][] corners = {
+                {minX,minY,minZ},{maxX,minY,minZ},{minX,minY,maxZ},{maxX,minY,maxZ},
+                {minX,maxY,minZ},{maxX,maxY,minZ},{minX,maxY,maxZ},{maxX,maxY,maxZ}
+        };
+        int[][] edges = {{0,1},{0,2},{1,3},{2,3},{4,5},{4,6},{5,7},{6,7},
+                {0,4},{1,5},{2,6},{3,7}};
+        for (int[] edge : edges) {
+            double[] a = corners[edge[0]], b = corners[edge[1]];
+            double dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2];
+            int steps=Math.max(1,(int)(Math.sqrt(dx*dx+dy*dy+dz*dz)/0.18));
+            for(int i=0;i<=steps;i++) {
+                double t=(double)i/steps;
+                spawnParticle(level,"END_ROD",a[0]+dx*t,a[1]+dy*t,a[2]+dz*t,0,0,0);
+            }
         }
     }
 
