@@ -6,7 +6,6 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 
 - **Mend IQ 1.6.0** — full armor-order planning, XP bottle allocation, durability colors, inventory estimates, HUD positioning and settings. Bundled inside the LSN+ JAR.
 - **CannonLines 2.0 (26.3)** — full cannon-memory trails, slime hitboxes, placement guide, block HP controls, configurable reach (1–500), saved enemy list and HUD, player marking, distance and party pings, Auto-Reconnect, and Nether/Overworld coordinate conversion. Its code and Ping Wheel dependency are bundled into the LSN+ JAR.
-- **Auto Double Click (ported from DoubleClick 1.0.1)** — when an axe attack targets a living entity actively blocking with an offhand shield, queues one extra normal attack two client ticks later. No keybind is used.
 - **CannonLines distance/party ping** — place a visual marker with **1**; party pings are shared with other CannonLines users in the same party.
 - **Phone mini-game** — local Tetris-style game using **WASD**, opened with **P**. Calls, FaceTime, camera/screenshot, browser and unrelated phone apps are excluded.
 - **Hotbar Repeat Fix** — coalesces queued hotbar key-repeat events and restores the held hotbar slot after quick taps/swaps. It follows the single master LSN+ switch.
@@ -49,7 +48,7 @@ The Mend IQ 1.6.0 client and Ping Wheel dependency are bundled as nested compone
 
 The Worker and D1 database source are in `backend/`. Deploy the Worker, create the D1 database and apply `backend/schema.sql`, then set the Worker URL in `config/lsnplus.json`. Global chat and the shared enemy list will not sync until this online service is deployed and configured.
 
-Local CannonLines features, Auto Double Click, distance pings, Smart Mending, Hotbar Repeat Fix and the phone mini-game do not need the backend.
+Local CannonLines features, distance pings, Smart Mending, Hotbar Repeat Fix and the phone mini-game do not need the backend.
 
 ## Build
 
