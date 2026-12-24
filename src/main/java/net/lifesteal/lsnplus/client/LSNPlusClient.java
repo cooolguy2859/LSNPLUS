@@ -24,6 +24,7 @@ public final class LSNPlusClient implements ClientModInitializer {
         PhoneGameModule.initialize();
         SharedCommunityClient.initialize();
         CannonLinesModule.initialize();
+        new dev.cannonlines.CannonLinesClient().onInitializeClient();
 
         ClientTickEvents.START_CLIENT_TICK.register(PhoneGameModule::tickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -34,7 +35,6 @@ public final class LSNPlusClient implements ClientModInitializer {
             }
             PhoneGameModule.tickEnd(client);
             SharedCommunityClient.tick(client, tickCount);
-            CannonLinesModule.tick(client, tickCount);
         });
     }
 
