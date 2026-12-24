@@ -243,47 +243,68 @@ tasks.register("restoreCannonLines26_3") {
         patch("dev/cannonlines/CannonLinesClient.java") { String s ->
             s = s.replace("    private static volatile UUID markedPlayerId;\n",
                 "    private static volatile UUID markedPlayerId;\n    private static final long MARK_DURATION_MILLIS = 20L * 60L * 1000L;\n    private long markedUntilMillis = 0L;\n")
-            s = s.replace("        if (client.world == null || client.player == null) {\n            markedPlayerId = null;",
-                "        if (client.world == null || client.player == null) {\n            markedPlayerId = null;\n            markedUntilMillis = 0L;")
-            s = s.replace("        if (client.crosshairTarget instanceof EntityHitResult entityHit\n            && entityHit.getEntity() instanceof PlayerEntity target\n            && target != client.player) {",
-                """        PlayerEntity target = findMarkTarget(client, 40.0);
-        if (target != null && target != client.player) {""")
-            s = s.replace("                markedPlayerId = target.getUuid();\n                markedPlayerWasGlowing = target.isGlowing();",
-                "                markedPlayerId = target.getUuid();\n                markedUntilMillis = System.currentTimeMillis() + MARK_DURATION_MILLIS;\n                markedPlayerWasGlowing = target.isGlowing();")
-            s = s.replace("        if (target == null || !target.isAlive()) {\n            markedPlayerId = null;\n            return;\n        }",
-                """        // Anti-ESP can remove a crouching player's entity from the client world.
-        // Keep the UUID mark even while that entity is absent; expire only by timer.
-        if (System.currentTimeMillis() >= markedUntilMillis) {
+
+            def oldWorldGuard = """        if (client.level == null || client.player == null) {
+            markedPlayerId = null;
+            pingPosition = null;
+            pingTicksRemaining = 0;
+            return;
+        }"""
+            if (!s.contains(oldWorldGuard)) throw new GradleException("26.3 enemy mark world-reset block was not found")
+            s = s.replace(oldWorldGuard, """        if (client.level == null || client.player == null) {
             markedPlayerId = null;
             markedUntilMillis = 0L;
+            pingPosition = null;
+            pingTicksRemaining = 0;
             return;
         }""")
-            s = s.replace("        markedPlayerId = null;\n        markedPlayerWasGlowing = false;",
-                "        markedPlayerId = null;\n        markedUntilMillis = 0L;\n        markedPlayerWasGlowing = false;")
+
+            def oldTargetBlock = """        if (client.hitResult instanceof EntityHitResult entityHit
+            && entityHit.getEntity() instanceof Player target
+            && target != client.player) {"""
+            if (!s.contains(oldTargetBlock)) throw new GradleException("26.3 enemy mark target block was not found")
+            s = s.replace(oldTargetBlock, """        Player target = findMarkTarget(client, 40.0);
+        if (target != null && target != client.player) {""")
+
+            def oldMarkAssignment = """                markedPlayerId = target.getUUID();
+                markedPlayerWasGlowing = target.isCurrentlyGlowing();"""
+            if (!s.contains(oldMarkAssignment)) throw new GradleException("26.3 enemy mark assignment was not found")
+            s = s.replace(oldMarkAssignment, """                markedPlayerId = target.getUUID();
+                markedUntilMillis = System.currentTimeMillis() + MARK_DURATION_MILLIS;
+                markedPlayerWasGlowing = target.isCurrentlyGlowing();""")
+
             String helper = """
-    private PlayerEntity findMarkTarget(MinecraftClient client, double maxDistance) {
-        Vec3d start = client.player.getCameraPosVec(1.0F);
-        Vec3d look = client.player.getRotationVec(1.0F).normalize();
-        Vec3d end = start.add(look.multiply(maxDistance));
-        Box scan = client.player.getBoundingBox().stretch(look.multiply(maxDistance)).expand(1.0);
-        PlayerEntity best = null;
+    private Player findMarkTarget(Minecraft client, double maxDistance) {
+        Vec start = client.player.getEyePosition(1.0F);
+        Vec look = client.player.getViewVector(1.0F).normalize();
+        Vec end = start.add(look.scale(maxDistance));
+        AABB scan = client.player.getBoundingBox().expandTowards(look.scale(maxDistance)).inflate(1.0);
+        Player best = null;
         double bestDistance = maxDistance * maxDistance;
-        for (Entity candidate : client.world.getOtherEntities(client.player, scan,
-                e -> e instanceof PlayerEntity && e.isAlive())) {
-            Box box = candidate.getBoundingBox().expand(0.3);
-            var hit = box.raycast(start, end);
+        for (Entity candidate : client.level.getEntities(client.player, scan,
+                entity -> entity instanceof Player && entity.isAlive())) {
+            AABB box = candidate.getBoundingBox().inflate(0.3);
+            var hit = box.clip(start, end);
             if (hit.isEmpty()) continue;
-            double distance = start.squaredDistanceTo(hit.get());
+            double distance = start.distanceToSqr(hit.get());
             if (distance < bestDistance) {
                 bestDistance = distance;
-                best = (PlayerEntity) candidate;
+                best = (Player) candidate;
             }
         }
         return best;
     }
 
 """
-            s = s.replace("    private void updateMarkedPlayer(MinecraftClient client) {", helper + "    private void updateMarkedPlayer(MinecraftClient client) {")
+            def updateMethod = "    private void updateMarkedPlayer(Minecraft client) {"
+            if (!s.contains(updateMethod)) throw new GradleException("26.3 enemy mark update method was not found")
+            s = s.replace(updateMethod, helper + updateMethod)
+
+            if (!s.contains("markedUntilMillis = System.currentTimeMillis() + MARK_DURATION_MILLIS;")
+                    || !s.contains("findMarkTarget(client, 40.0)")
+                    || !s.contains("private Player findMarkTarget(Minecraft client, double maxDistance)")) {
+                throw new GradleException("Enemy mark fixes were not applied to the 26.3 source")
+            }
             return s
         }
 
