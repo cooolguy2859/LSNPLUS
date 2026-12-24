@@ -174,13 +174,6 @@ tasks.register("restoreCannonLines26_3") {
             return s
         }
 
-        patch("dev/cannonlines/HudCommands.java") { String s ->
-            int start = s.indexOf('        dispatcher.register(ClientCommands.literal("cannonlines")')
-            if (start < 0) return s
-            int end = s.indexOf('\n    }', start)
-            if (end < 0) throw new GradleException("Could not locate end of CannonLines /cannonlines command block")
-            return s.substring(0, start) + s.substring(end)
-        }
     }
 }
 
