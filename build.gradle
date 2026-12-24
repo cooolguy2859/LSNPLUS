@@ -470,7 +470,7 @@ final class Detection {
                 + ", length " + (int) Settings.number("lines.length", defaultLength) + ", remembered cannons " + CannonMemory.count()))));
 '''
             def newStatusLines = '''            .then(ClientCommands.literal("status").executes(c -> say(c.getSource(), "Cannon lines: " + (linesOn.getAsBoolean() ? "ON" : "OFF")
-                + ", length " + (int) Settings.number("lines.length", defaultLength))))));
+                + ", length " + (int) Settings.number("lines.length", defaultLength)))));
 '''
             if (!s.contains(oldStatusLines)) throw new GradleException("Legacy remembered-cannon status command was not found")
             s = s.replace(oldStatusLines, newStatusLines)
