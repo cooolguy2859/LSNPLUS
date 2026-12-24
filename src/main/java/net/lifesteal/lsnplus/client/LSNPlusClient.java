@@ -25,6 +25,7 @@ public final class LSNPlusClient implements ClientModInitializer {
         SharedCommunityClient.initialize();
         CannonLinesModule.initialize();
         new dev.cannonlines.CannonLinesClient().onInitializeClient();
+        LSNPlusScreen.register();
 
         ClientTickEvents.START_CLIENT_TICK.register(PhoneGameModule::tickStart);
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -37,6 +38,10 @@ public final class LSNPlusClient implements ClientModInitializer {
             PhoneGameModule.tickEnd(client);
             SharedCommunityClient.tick(client, tickCount);
         });
+    }
+
+    public static boolean isSharedEnemy(String name) {
+        return SharedCommunityClient.isSharedEnemy(name);
     }
 
     public static boolean isEnabled() {

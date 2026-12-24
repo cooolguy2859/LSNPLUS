@@ -1,0 +1,2 @@
+{"schemaVersion":1,"id":"lsnplus-test","version":"1","environment":"client",
+ "entrypoints":{"fabric-client-gametest":["lsntest.LsnClientTest"]}}

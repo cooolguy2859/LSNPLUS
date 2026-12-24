@@ -1,0 +1,238 @@
+package lsntest;
+
+import com.mojang.authlib.GameProfile;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.player.RemotePlayer;
+import org.spongepowered.asm.mixin.MixinEnvironment;
+
+/** Runs the built JAR in a real client and fails the build if a fixed behaviour is broken. */
+public class LsnClientTest implements FabricClientGameTest {
+    private final List<String> failures = new ArrayList<>();
+
+    private void check(boolean ok, String what) {
+        System.out.println("LSNTEST " + (ok ? "PASS " : "FAIL ") + what);
+        if (!ok) failures.add(what);
+    }
+
+    private static Object call(String type, String name, Class<?>[] types, Object... args) {
+        try {
+            Method method = Class.forName(type).getDeclaredMethod(name, types);
+            method.setAccessible(true);
+            return method.invoke(null, args);
+        } catch (ReflectiveOperationException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static String alerts(ClientGameTestContext c) {
+        return c.computeOnClient(mc -> String.valueOf(call("dev.cannonlines.Hud", "alertRows",
+            new Class<?>[] {net.minecraft.client.Minecraft.class, BooleanSupplier.class}, mc, (BooleanSupplier) () -> true)));
+    }
+
+    private static int cannons(ClientGameTestContext c) {
+        return c.computeOnClient(mc -> (Integer) call("dev.cannonlines.CannonMemory", "count", new Class<?>[0]));
+    }
+
+    private static int count(String text, String part) {
+        return (text.length() - text.replace(part, "").length()) / part.length();
+    }
+
+    /** Red pixels in the middle of the screen. */
+    private static int redPixels(ClientGameTestContext c, String name) {
+        try {
+            var image = javax.imageio.ImageIO.read(c.takeScreenshot(name).toFile());
+            int red = 0;
+            for (int x = image.getWidth() / 3; x < image.getWidth() * 2 / 3; x++) {
+                for (int y = image.getHeight() / 4; y < image.getHeight() * 3 / 4; y++) {
+                    int rgb = image.getRGB(x, y);
+                    if ((rgb >> 16 & 255) > 200 && (rgb >> 8 & 255) < 90 && (rgb & 255) < 90) red++;
+                }
+            }
+            return red;
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private static String setting(String key) {
+        try {
+            var properties = new java.util.Properties();
+            var file = FabricLoader.getInstance().getConfigDir().resolve("cannonlines.properties");
+            if (java.nio.file.Files.exists(file)) {
+                try (var in = java.nio.file.Files.newInputStream(file)) {
+                    properties.load(in);
+                }
+            }
+            return properties.getProperty(key, "default");
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    /** A real mouse drag, in GUI coordinates. */
+    private static void drag(ClientGameTestContext c, double x, double y, double dx, double dy) {
+        double scale = c.computeOnClient(mc -> (double) mc.getWindow().getGuiScale());
+        c.getInput().setCursorPos(x * scale, y * scale);
+        c.waitTicks(2);
+        c.getInput().holdMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        c.waitTicks(2);
+        for (int step = 0; step < 4; step++) {
+            c.getInput().moveCursor(dx * scale / 4, dy * scale / 4);
+            c.waitTicks(2);
+        }
+        c.getInput().releaseMouse(InputConstants.MOUSE_BUTTON_LEFT);
+        c.waitTicks(3);
+    }
+
+    /** The drawn rectangle of a panel, as the editor knows it. */
+    private static int[] panel(ClientGameTestContext c, String name) {
+        return c.computeOnClient(mc -> {
+            try {
+                var field = mc.gui.screen().getClass().getDeclaredField("bounds");
+                field.setAccessible(true);
+                for (var entry : ((java.util.Map<?, ?>) field.get(mc.gui.screen())).entrySet()) {
+                    if (!entry.getKey().toString().equals(name)) continue;
+                    int[] out = new int[4];
+                    String[] parts = {"x", "y", "width", "height"};
+                    for (int i = 0; i < 4; i++) {
+                        Method method = entry.getValue().getClass().getDeclaredMethod(parts[i]);
+                        method.setAccessible(true);
+                        out[i] = (Integer) method.invoke(entry.getValue());
+                    }
+                    return out;
+                }
+                throw new IllegalStateException("No panel " + name);
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    @Override
+    public void runTest(ClientGameTestContext c) {
+        MixinEnvironment.getCurrentEnvironment().audit();
+        check(true, "mixin audit");
+        check(FabricLoader.getInstance().getModContainer("lsnplus").orElseThrow().getMetadata().getName().equals("LSN+"),
+            "mod is named LSN+");
+        try (TestSingleplayerContext world = c.worldBuilder().create()) {
+            world.getClientLevel().waitForChunksRender();
+            world.getServer().runCommand("gamerule spawn_mobs false");
+            world.getServer().runCommand("kill @e[type=!minecraft:player]");
+            world.getServer().runCommand("time set noon");
+            c.runOnClient(mc -> {
+                mc.player.setYRot(0.0F);
+                mc.player.setXRot(5.0F);
+            });
+            c.waitTicks(120);
+
+            // Enemy outline, on a player that exists only on this client.
+            c.runOnClient(mc -> {
+                RemotePlayer other = new RemotePlayer(mc.level, new GameProfile(UUID.randomUUID(), "TestEnemy"));
+                other.setId(900001);
+                other.setPos(mc.player.getX(), mc.player.getY(), mc.player.getZ() + 4.0);
+                mc.level.addEntity(other);
+            });
+            c.waitTicks(20);
+            int before = redPixels(c, "no-enemy");
+            call("dev.cannonlines.EnemyList", "add", new Class<?>[] {String.class}, "TestEnemy");
+            c.waitTicks(20);
+            int after = redPixels(c, "enemy");
+            check(after > before + 100, "enemy has a red outline (red pixels " + before + " -> " + after + ")");
+            c.runOnClient(mc -> mc.level.removeEntity(900001, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED));
+            call("dev.cannonlines.EnemyList", "remove", new Class<?>[] {String.class}, "TestEnemy");
+
+            // Things that are not cannons.
+            world.getServer().runCommand("execute at @p run summon minecraft:slime ~4 ~ ~6 {NoAI:1b,Size:1,PersistenceRequired:1b}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~-8 ~2 ~6 {text:\"Cannon Shop\"}");
+            world.getServer().runCommand("execute at @p run summon minecraft:interaction ~-3 ~ ~8 {width:1.0f,height:1.0f}");
+            c.waitTicks(30);
+            check(!alerts(c).contains("Cannon"), "no alert for a wild slime, bare hologram or unlabeled interaction: " + alerts(c));
+            check(cannons(c) == 0, "nothing remembered for non-cannons: " + cannons(c));
+
+            // One cannon with two hitboxes and two labels, and one raid TNT.
+            world.getServer().runCommand("execute at @p run summon minecraft:interaction ~ ~ ~6 {width:1.2f,height:1.2f}");
+            world.getServer().runCommand("execute at @p run summon minecraft:interaction ~0.6 ~ ~6 {width:1.2f,height:1.2f}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~0.3 ~2.4 ~6 {text:\"Cannon\"}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~0.3 ~2.1 ~6 {text:\"Health: 613.5\"}");
+            world.getServer().runCommand("execute at @p run summon minecraft:tnt ~3 ~ ~3 {fuse:4000,NoGravity:1b}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~3 ~1.5 ~3 {text:\"8.9s\"}");
+            c.waitTicks(40);
+            String rows = alerts(c);
+            check(count(rows, "Cannon") == 1, "exactly one cannon alert: " + rows);
+            check(rows.contains("Cannon \u00d72"), "two detection points show as x2: " + rows);
+            check(count(rows, "Raid TNT") == 1, "exactly one raid TNT alert: " + rows);
+            check(cannons(c) == 1, "one cannon remembered: " + cannons(c));
+            c.takeScreenshot("cannon");
+            String scan = c.computeOnClient(mc -> (String) call("dev.cannonlines.EntityDump", "write",
+                new Class<?>[] {net.minecraft.client.Minecraft.class}, mc));
+            check(scan.startsWith("Saved "), "entity scan: " + scan);
+
+            world.getServer().runCommand("execute at @p run kill @e[type=!minecraft:player,distance=..20]");
+            c.waitTicks(100);
+            check(cannons(c) == 0, "removed cannon is forgotten when nearby: " + cannons(c));
+
+            // HUD editor, driven by the mouse.
+            c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add Someone"));
+            c.runOnClient(mc -> mc.player.connection.sendCommand("enemyhud edit"));
+            c.waitTicks(15);
+            for (String name : new String[] {"ENEMY", "ALERTS"}) {
+                int[] b = panel(c, name);
+                double dx = name.equals("ENEMY") ? 60 : -80;
+                double dy = name.equals("ENEMY") ? 20 : -40;
+                drag(c, b[0] + b[2] / 2.0, b[1] + b[3] / 2.0, dx, dy);
+                int[] moved = panel(c, name);
+                check(Math.abs(moved[0] - b[0] - dx) <= 3 && Math.abs(moved[1] - b[1] - dy) <= 3 && moved[2] == b[2],
+                    name + " moves by dragging its middle: " + java.util.Arrays.toString(b) + " -> " + java.util.Arrays.toString(moved));
+                drag(c, moved[0] + moved[2] + 2, moved[1] + moved[3] / 2.0, 30, 0);
+                int[] wider = panel(c, name);
+                check(wider[2] > moved[2] + 10, name + " resizes from its side: " + moved[2] + " -> " + wider[2]);
+                int[] sized = panel(c, name);
+                drag(c, sized[0] + sized[2] + 2, sized[1] + sized[3] + 2, -30, -10);
+                check(panel(c, name)[2] < sized[2], name + " resizes from its corner: " + sized[2] + " -> " + panel(c, name)[2]);
+            }
+            check(!setting("enemy.x").equals("default") && !setting("alert.x").equals("default"), "positions are saved");
+            c.takeScreenshot("editor");
+            c.runOnClient(mc -> mc.gui.setScreen(null));
+
+            // Control center: every tab opens and every button is on screen.
+            c.runOnClient(mc -> mc.player.connection.sendCommand("lsn"));
+            c.waitTicks(10);
+            for (int tab = 0; tab < 4; tab++) {
+                double[] at = c.computeOnClient(mc -> {
+                    var screen = mc.gui.screen();
+                    int w = Math.min(440, screen.width - 16);
+                    int h = Math.min(232, screen.height - 8);
+                    return new double[] {(screen.width - w) / 2 + 48, (screen.height - h) / 2 + 50};
+                });
+                drag(c, at[0], at[1] + tab * 24, 0, 0);
+                check(c.computeOnClient(mc -> {
+                    var screen = mc.gui.screen();
+                    if (screen == null || !screen.getClass().getSimpleName().equals("LSNPlusScreen")) return false;
+                    return screen.children().stream().allMatch(child -> !(child instanceof AbstractWidget widget)
+                        || widget.getX() >= 0 && widget.getY() >= 0 && widget.getRight() <= screen.width && widget.getBottom() <= screen.height);
+                }), "control center tab " + tab + " fits the window");
+                c.takeScreenshot("menu-" + tab);
+            }
+            c.runOnClient(mc -> {
+                for (var key : mc.options.keyMappings) {
+                    if (key.getName().contains("cannon") || key.getName().contains("lsnplus")) {
+                        System.out.println("LSNTEST key " + key.getName() + " -> " + key.getTranslatedKeyMessage().getString());
+                    }
+                }
+                mc.gui.setScreen(null);
+            });
+        }
+        if (!failures.isEmpty()) throw new AssertionError(failures.size() + " check(s) failed: " + failures);
+        System.out.println("LSNTEST ALL PASSED");
+    }
+}

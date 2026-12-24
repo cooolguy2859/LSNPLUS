@@ -91,6 +91,13 @@ final class SharedCommunityClient {
         });
     }
 
+    /** Names on the online list, for red outlines. */
+    static boolean isSharedEnemy(String name) {
+        synchronized (ENEMIES) {
+            return ENEMIES.contains(name);
+        }
+    }
+
     static void tick(Minecraft client, int tick) {
         if (client.player == null || LSNPlusClient.getApiBaseUrl().isBlank()) return;
         if (tick % 40 == 0) pollChat(client);

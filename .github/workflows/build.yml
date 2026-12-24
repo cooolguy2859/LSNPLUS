@@ -25,8 +25,19 @@ jobs:
           gradle-version: '9.6.0'
       - name: Build
         run: gradle --no-daemon build
+      - name: Verify the JAR
+        run: |
+          jar="build/libs/LSN+-26.3.jar"
+          test -f "$jar"
+          unzip -l "$jar"
+          unzip -p "$jar" fabric.mod.json
+          sha256sum "$jar"
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: LSNPlus-build
-          path: build/libs/*.jar
+          name: LSNPlus-26.3
+          path: build/libs/LSN+-26.3.jar
+      - name: Test in a real client
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri >/dev/null
+          timeout 900 gradle --no-daemon clientTest

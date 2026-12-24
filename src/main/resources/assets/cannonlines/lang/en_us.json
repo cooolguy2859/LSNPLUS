@@ -1,0 +1,7 @@
+{
+  "key.category.cannonlines.main": "CannonLines",
+  "key.cannonlines.distance_ping": "Ping (party)",
+  "key.cannonlines.mark_enemy": "Mark / Unmark Player",
+  "key.cannonlines.auto_reconnect_menu": "Open Auto-Reconnect Menu",
+  "key.cannonlines.auto_reconnect_toggle": "Toggle Auto-Reconnect"
+}
