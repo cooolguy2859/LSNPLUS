@@ -742,7 +742,7 @@ public final class AutoReconnectScreen extends Screen {
                 Component.literal(manager.isEnabled() ? "Disable Auto-Reconnect" : "Enable Auto-Reconnect"),
                 button -> {
                     manager.toggle(minecraft);
-                    init();
+                    this.minecraft.gui.setScreen(new AutoReconnectScreen(manager));
                 })
             .bounds(center - 112, top + 30, 224, 24).build());
         addRenderableWidget(Button.builder(Component.literal("Close"), button -> onClose())
