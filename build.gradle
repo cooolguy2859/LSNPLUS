@@ -683,15 +683,6 @@ final class HudEditorScreen extends Screen {
 }
 ''', "UTF-8")
 
-        patch("dev/cannonlines/Hud.java") { String s ->
-            s = s.replace("package dev.cannonlines;\n", "package dev.cannonlines;\n\nimport net.lifesteal.lsnplus.client.LSNPlusClient;\n")
-            s = s.replace("if (editing(client) || !Panel.ENEMY.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ENEMY.on()")
-            s = s.replace("if (editing(client) || !Panel.ALERTS.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ALERTS.on()")
-            return s
-        }
-    }
-}
-
         patch("dev/cannonlines/CannonLinesClient.java") { String s ->
             String anchor = "    public static boolean isLinesEnabled()"
             if (!s.contains(anchor)) throw new GradleException("CannonLines public settings bridge anchor was not found")
@@ -778,6 +769,17 @@ public final class AutoReconnectScreen extends Screen {
     }
 }
 ''', "UTF-8")
+
+        patch("dev/cannonlines/Hud.java") { String s ->
+            s = s.replace("package dev.cannonlines;\n", "package dev.cannonlines;\n\nimport net.lifesteal.lsnplus.client.LSNPlusClient;\n")
+            s = s.replace("if (editing(client) || !Panel.ENEMY.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ENEMY.on()")
+            s = s.replace("if (editing(client) || !Panel.ALERTS.on()", "if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ALERTS.on()")
+            return s
+        }
+    }
+}
+
+
 
 processResources.dependsOn(tasks.named("downloadMendIq"), tasks.named("restoreCannonLines26_3"))
 tasks.named("compileJava").configure { dependsOn(tasks.named("restoreCannonLines26_3")) }
