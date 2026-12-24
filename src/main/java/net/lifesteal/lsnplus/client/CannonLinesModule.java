@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.minecraft.client.KeyMapping;
+import dev.cannonlines.CannonLinesClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -28,7 +29,7 @@ final class CannonLinesModule {
     private static final Set<String> DEVELOPERS = Set.of("vyteisgay", "_______R________");
     private static final Set<String> ENEMIES = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
     private static final Path ENEMY_FILE = net.fabricmc.loader.api.FabricLoader.getInstance()
-            .getConfigDir().resolve("lsnplus-enemies.txt");
+            .getConfigDir().resolve("cannonlines-enemies.txt");
 
     private static KeyMapping pingKey;
     private static boolean trailsEnabled = true;
@@ -41,13 +42,10 @@ final class CannonLinesModule {
 
     static void initialize() {
         loadEnemies();
-        pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.lsnplus.distance_ping", InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_V, KeyMapping.Category.MISC));
-
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             dispatcher.register(ClientCommands.literal("cannonlines").executes(context -> {
-                trailsEnabled = !trailsEnabled;
+                trailsEnabled = !CannonLinesClient.isLinesEnabled();
+                CannonLinesClient.setLinesEnabled(trailsEnabled);
                 context.getSource().sendFeedback(Component.literal("Cannon trails " + (trailsEnabled ? "ON" : "OFF")));
                 return Command.SINGLE_SUCCESS;
             }));
@@ -57,7 +55,7 @@ final class CannonLinesModule {
                     return 0;
                 }
                 context.getSource().sendFeedback(Component.literal("LSN+ developer tools: trails="
-                        + (trailsEnabled ? "ON" : "OFF") + ", hit-block=" + (hitBlockEnabled ? "ON" : "OFF")));
+                        + (CannonLinesClient.isLinesEnabled() ? "ON" : "OFF") + ", hit-block=" + (hitBlockEnabled ? "ON" : "OFF")));
                 return Command.SINGLE_SUCCESS;
             }).then(ClientCommands.literal("trails").then(ClientCommands.argument("state", StringArgumentType.word())
                     .executes(context -> {
@@ -65,16 +63,19 @@ final class CannonLinesModule {
                         String state = StringArgumentType.getString(context, "state");
                         if (!state.equalsIgnoreCase("on") && !state.equalsIgnoreCase("off")) return 0;
                         trailsEnabled = state.equalsIgnoreCase("on");
+                        CannonLinesClient.setLinesEnabled(trailsEnabled);
                         context.getSource().sendFeedback(Component.literal("Cannon trails " + state.toUpperCase()));
                         return Command.SINGLE_SUCCESS;
                     }))));
             dispatcher.register(ClientCommands.literal("cannon").then(ClientCommands.literal("hitblock")
                     .then(ClientCommands.literal("on").executes(context -> {
                         hitBlockEnabled = true;
+                        CannonLinesClient.setPlacementGuideEnabled(true);
                         context.getSource().sendFeedback(Component.literal("Cannon hit-block marker ON"));
                         return Command.SINGLE_SUCCESS;
                     })).then(ClientCommands.literal("off").executes(context -> {
                         hitBlockEnabled = false;
+                        CannonLinesClient.setPlacementGuideEnabled(false);
                         context.getSource().sendFeedback(Component.literal("Cannon hit-block marker OFF"));
                         return Command.SINGLE_SUCCESS;
                     }))));
