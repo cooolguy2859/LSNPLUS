@@ -15,6 +15,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.PlayerFaceExtractor;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.resources.Identifier;
@@ -201,11 +202,13 @@ final class Hud {
             String name = split < 0 ? row.text() : row.text().substring(0, split);
             String distance = split < 0 ? "" : row.text().substring(split + 3);
             boolean tnt = name.startsWith("Raid TNT");
-            int accent = tnt ? Theme.DANGER : Theme.ACCENT;
+            Item icon = tnt ? Items.TNT : name.startsWith("Eye") ? Items.ENDER_EYE
+                : name.startsWith("Vex") ? Items.IRON_SWORD : Items.FIRE_CHARGE;
+            int accent = tnt ? Theme.DANGER : name.startsWith("Cannon") ? Theme.ACCENT : Theme.ACCENT_2;
             Theme.round(graphics, 0, rowY, contentWidth, 20, Theme.EDGE);
             graphics.fillGradient(1, rowY + 1, contentWidth - 1, rowY + 19, 0xE8162236, 0xE80A0F1A);
             graphics.fill(1, rowY + 3, 3, rowY + 17, accent);
-            graphics.item(new ItemStack(tnt ? Items.TNT : Items.FIRE_CHARGE), 5, rowY + 2);
+            graphics.item(new ItemStack(icon), 5, rowY + 2);
             graphics.text(font, name, 25, rowY + 6, row.color(), true);
             graphics.text(font, distance, contentWidth - font.width(distance) - 6, rowY + 6, accent, false);
             rowY += 23;

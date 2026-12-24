@@ -157,6 +157,7 @@ public final class CannonLinesClient implements ClientModInitializer {
         }
 
         partyClient.tick(client);
+        HubJoin.tick(client);
         while (pingKey.consumeClick()) createDistancePing(client);
         while (markEnemyKey.consumeClick()) toggleMarkedPlayer(client);
         updateMarkedPlayer(client);

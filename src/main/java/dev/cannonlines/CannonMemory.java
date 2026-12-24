@@ -80,7 +80,7 @@ final class CannonMemory {
                 Gizmos.cuboid(new AABB(base.x - half, base.y, base.z - half, base.x + half, base.y + 1.5, base.z + half),
                     GizmoStyle.stroke(0xFFFF2020, 2.0F)).setAlwaysOnTop();
             }
-            if (ticks % 2 == 0) draw(client, world, length, Settings.bool("lines.flip", false) ? -1 : 1);
+            if (ticks % 2 == 0) draw(client, world, length, Settings.bool("lines.flip", false) ? 1 : -1);
         }
         if (changed && ticks % 100 == 0) save();
     }

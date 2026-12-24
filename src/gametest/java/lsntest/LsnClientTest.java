@@ -193,6 +193,24 @@ public class LsnClientTest implements FabricClientGameTest {
             c.waitTicks(40);
             c.takeScreenshot("hud");
 
+            check((Boolean) call("dev.cannonlines.HubJoin", "isHub", new Class<?>[] {String.class}, "lifesteal.net\nOnline: 1062 | hub-gkh4h"),
+                "hub tab list footer is recognised");
+            check(!(Boolean) call("dev.cannonlines.HubJoin", "isHub", new Class<?>[] {String.class}, "lifesteal.net\nOnline: 31 | alcatraz"),
+                "game server footer is not a hub");
+
+            // Raid TNT with its label riding on it, plus an eye of ender and a vex.
+            world.getServer().runCommand("execute at @p run kill @e[type=!minecraft:player,distance=..40]");
+            c.waitTicks(20);
+            world.getServer().runCommand("execute at @p run summon minecraft:tnt ~-3 ~ ~4 {fuse:4000,NoGravity:1b,Passengers:[{id:\"minecraft:text_display\",text:\"9.0s\"}]}");
+            world.getServer().runCommand("execute at @p run summon minecraft:vex ~2 ~1 ~5 {NoAI:1b,NoGravity:1b,PersistenceRequired:1b}");
+            world.getServer().runCommand("execute at @p run summon minecraft:eye_of_ender ~ ~2 ~5");
+            c.waitTicks(10);
+            String extra = alerts(c);
+            check(count(extra, "Raid TNT") == 1, "raid TNT with a riding label: " + extra);
+            check(count(extra, "Vex ") == 1, "vex alert: " + extra);
+            check(count(extra, "Eye of Ender") == 1, "eye of ender alert: " + extra);
+            c.takeScreenshot("alerts-all");
+
             // HUD editor, driven by the mouse.
             c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add Someone"));
             c.runOnClient(mc -> mc.player.connection.sendCommand("enemyhud edit"));

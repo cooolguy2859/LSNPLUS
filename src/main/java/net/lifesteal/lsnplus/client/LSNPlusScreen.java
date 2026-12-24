@@ -2,6 +2,7 @@ package net.lifesteal.lsnplus.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cannonlines.CannonLinesClient;
+import dev.cannonlines.HubJoin;
 import dev.cannonlines.Theme;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -98,11 +99,12 @@ public final class LSNPlusScreen extends Screen {
         switch (page) {
             case GENERAL -> {
                 toggle("LSN+", "Master switch", LSNPlusClient::isEnabled, LSNPlusClient::setEnabled);
+                toggle("Auto-join Lifesteal", "Leaves the hub for you", HubJoin::isEnabled, HubJoin::setEnabled);
                 action("Auto-Reconnect", "Status and controls", "Open", CannonLinesClient::openAutoReconnectScreen);
             }
             case HUD -> {
                 toggle("Enemy list", "Who is online", CannonLinesClient::isEnemyHudEnabled, CannonLinesClient::setEnemyHudEnabled);
-                toggle("Alerts", "Cannon and raid TNT", CannonLinesClient::isAlertsHudEnabled, CannonLinesClient::setAlertsHudEnabled);
+                toggle("Alerts", "Cannon, TNT, eye, vex", CannonLinesClient::isAlertsHudEnabled, CannonLinesClient::setAlertsHudEnabled);
                 action("Layout", "Move and resize panels", "Edit", CannonLinesClient::openHudEditor);
             }
             case CANNON -> {

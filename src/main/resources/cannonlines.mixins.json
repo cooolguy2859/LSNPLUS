@@ -6,7 +6,9 @@
   "client": [
     "EntityGlowMixin",
     "DisconnectedScreenAccessor",
-    "GameRendererMixin"
+    "GameRendererMixin",
+    "TabFooterMixin",
+    "LoginFooterMixin"
   ],
   "injectors": {
     "defaultRequire": 1
