@@ -466,9 +466,14 @@ final class Detection {
 '''
             if (!s.contains(oldClear)) throw new GradleException("Legacy remembered-cannon clear command was not found")
             s = s.replace(oldClear, "")
-            def oldStatus = ', remembered cannons " + CannonMemory.count()'
-            if (!s.contains(oldStatus)) throw new GradleException("Legacy remembered-cannon status text was not found")
-            s = s.replace(oldStatus, "")
+            def oldStatusLines = '''            .then(ClientCommands.literal("status").executes(c -> say(c.getSource(), "Cannon lines: " + (linesOn.getAsBoolean() ? "ON" : "OFF")
+                + ", length " + (int) Settings.number("lines.length", defaultLength) + ", remembered cannons " + CannonMemory.count()))));
+'''
+            def newStatusLines = '''            .then(ClientCommands.literal("status").executes(c -> say(c.getSource(), "Cannon lines: " + (linesOn.getAsBoolean() ? "ON" : "OFF")
+                + ", length " + (int) Settings.number("lines.length", defaultLength))))));
+'''
+            if (!s.contains(oldStatusLines)) throw new GradleException("Legacy remembered-cannon status command was not found")
+            s = s.replace(oldStatusLines, newStatusLines)
             return s
         }
         project.delete(new File(javaRoot, "dev/cannonlines/CannonMemory.java"))
