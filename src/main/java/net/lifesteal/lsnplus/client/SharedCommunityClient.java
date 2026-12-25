@@ -97,12 +97,6 @@ final class SharedCommunityClient {
         }
     }
 
-    static Set<String> enemies() {
-        synchronized (ENEMIES) {
-            return new TreeSet<>(ENEMIES);
-        }
-    }
-
     private static void sendChat(Minecraft client, String message, int replyTo) {
         if (client.player == null) return;
         String clean = message == null ? "" : message.trim();

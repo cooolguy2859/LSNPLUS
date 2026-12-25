@@ -31,7 +31,7 @@ public final class Sharing {
     private static String sentMark;
     private static String sentWhere = "";
 
-    private Sharing() {}
+    Sharing() {}
 
     static void register() {
         Live.on("ping", Sharing::receivePing);
