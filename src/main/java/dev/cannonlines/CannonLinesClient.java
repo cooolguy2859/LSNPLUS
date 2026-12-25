@@ -186,6 +186,9 @@ public final class CannonLinesClient implements ClientModInitializer {
         CannonMemory.tick(client, draw, (int) Settings.number("lines.length", DEFAULT_LINE_LENGTH));
     }
 
+    public static int lineTurn() { return CannonMemory.turn(); }
+    public static void turnLine() { CannonMemory.turnMore(); }
+
     public static String scanNearby() {
         return EntityDump.write(Minecraft.getInstance());
     }

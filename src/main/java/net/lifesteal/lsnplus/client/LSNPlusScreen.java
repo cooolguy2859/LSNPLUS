@@ -111,6 +111,10 @@ public final class LSNPlusScreen extends Screen {
                 toggle("CannonLines", "All cannon visuals", CannonLinesClient::isLinesEnabled, CannonLinesClient::setLinesEnabled);
                 toggle("Lines", "Hitboxes and trails", CannonLinesModule::isTrailsEnabled, CannonLinesModule::setTrailsEnabled);
                 toggle("Hit-block guide", "Dot on the aimed block", CannonLinesModule::isHitBlockEnabled, CannonLinesModule::setHitBlockEnabled);
+                action("Turn line", "Now " + CannonLinesClient.lineTurn() + "\u00b0 extra", "+45\u00b0", () -> {
+                    CannonLinesClient.turnLine();
+                    rebuildWidgets();
+                });
                 action("Scan", "Record entities near you", "Scan", () -> notice = CannonLinesClient.scanNearby());
             }
             case ONLINE -> { }

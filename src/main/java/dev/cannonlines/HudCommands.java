@@ -44,6 +44,10 @@ final class HudCommands {
                 Settings.set("lines.flip", !Settings.bool("lines.flip", false));
                 return say(c.getSource(), "Cannon lines now point the other way.");
             }))
+            .then(ClientCommands.literal("turn").executes(c -> {
+                CannonMemory.turnMore();
+                return say(c.getSource(), "Cannon lines are now turned " + CannonMemory.turn() + " degrees.");
+            }))
             .then(ClientCommands.literal("height").then(ClientCommands.argument("tenths", IntegerArgumentType.integer(0, 40)).executes(c -> {
                 double height = IntegerArgumentType.getInteger(c, "tenths") / 10.0;
                 Settings.set("lines.height", height);

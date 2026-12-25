@@ -8,11 +8,19 @@ import java.util.List;
 import java.util.Locale;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
 
 /** Writes what the client sees around the player, for working out how a server builds its cannons. */
 final class EntityDump {
     private EntityDump() {}
+
+    /** How a display entity is turned, scaled and what it shows. */
+    private static String model(Entity entity) {
+        if (!(entity instanceof Display display) || display.renderState() == null) return "";
+        String shown = display instanceof Display.ItemDisplay item ? " item " + item.itemRenderState() : "";
+        return " transformation " + display.renderState().transformation().get(1.0F) + shown;
+    }
 
     static String write(Minecraft client) {
         if (client.player == null || client.level == null) return "Join a world first.";
@@ -22,7 +30,7 @@ final class EntityDump {
                 entity.getType().toShortString(), entity.getX() - client.player.getX(), entity.getY() - client.player.getY(),
                 entity.getZ() - client.player.getZ(), entity.getYRot(), entity.getXRot(), entity.getBbWidth(), entity.getBbHeight(),
                 entity.getVehicle() == null ? "none" : entity.getVehicle().getType().toShortString(),
-                CannonFinder.text(entity).replace('\n', '|')));
+                CannonFinder.text(entity).replace('\n', '|')) + model(entity));
         }
         Path file = FabricLoader.getInstance().getConfigDir().resolve("lsnplus-entities.txt");
         try {

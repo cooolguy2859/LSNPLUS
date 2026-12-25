@@ -137,7 +137,7 @@ final class CannonMemory {
         double barrel = Settings.number("lines.height", 0.9);
         for (Cannon cannon : CANNONS) {
             if (!cannon.world.equals(world) || client.player.position().distanceTo(cannon.position) > DRAW_RANGE) continue;
-            Vec3 line = cannon.view.scale(direction);
+            Vec3 line = turned(cannon.view.scale(direction), turn());
             Vec3 start = cannon.position.add(0.0, barrel, 0.0).add(line.scale(cannon.width * 0.5 + 0.1));
             int sample = 0;
             for (double distance = 0.0; distance <= length; distance += SPACING) {
@@ -146,6 +146,20 @@ final class CannonMemory {
                 client.particleEngine.createParticle(ParticleTypes.END_ROD, point.x, point.y, point.z, 0.0, 0.0, 0.0);
             }
         }
+    }
+
+    /** Extra turn chosen by the player, in degrees, for models built facing sideways. */
+    static int turn() {
+        return (int) Settings.number("lines.turn", 0);
+    }
+
+    static void turnMore() {
+        Settings.set("lines.turn", (turn() + 45) % 360);
+    }
+
+    static Vec3 turned(Vec3 line, double degrees) {
+        double a = Math.toRadians(degrees);
+        return new Vec3(line.x * Math.cos(a) - line.z * Math.sin(a), line.y, line.z * Math.cos(a) + line.x * Math.sin(a));
     }
 
     private static void load() {

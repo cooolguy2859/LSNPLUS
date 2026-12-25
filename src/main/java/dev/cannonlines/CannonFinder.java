@@ -1,5 +1,6 @@
 package dev.cannonlines;
 
+import com.mojang.math.Transformation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -10,6 +11,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 /**
  * A cannon is a floating "Cannon" label with at least one interaction entity under it.
@@ -40,7 +42,8 @@ final class CannonFinder {
         for (Entity entity : client.level.entitiesForRendering()) {
             if (!entity.isAlive()) continue;
             if (entity.getType() == EntityTypes.INTERACTION) hitboxes.add(entity);
-            if (entity.getType() == EntityTypes.ITEM_DISPLAY || entity instanceof ArmorStand) models.add(entity);
+            if (entity.getType() == EntityTypes.ITEM_DISPLAY || entity.getType() == EntityTypes.BLOCK_DISPLAY
+                    || entity instanceof ArmorStand) models.add(entity);
             if (!text(entity).toLowerCase(Locale.ROOT).contains("cannon")) continue;
             if (entity.getType() != EntityTypes.TEXT_DISPLAY && !(entity instanceof ArmorStand)
                     && entity.getType() != EntityTypes.INTERACTION) continue;
@@ -59,21 +62,52 @@ final class CannonFinder {
         for (Group group : groups) {
             if (group.hitboxes.isEmpty()) continue;
             double x = 0, z = 0, y = Double.MAX_VALUE, width = 0;
-            float yaw = 0;
             for (Entity hitbox : group.hitboxes) {
                 x += hitbox.getX();
                 z += hitbox.getZ();
                 y = Math.min(y, hitbox.getY());
                 width = Math.max(width, hitbox.getBbWidth());
-                if (yaw == 0) yaw = hitbox.getYRot();
             }
             Vec3 base = new Vec3(x / group.hitboxes.size(), y, z / group.hitboxes.size());
-            for (Entity model : models) {
-                if (yaw == 0 && horizontal(model.position(), base) <= 2.0) yaw = model.getYRot();
-            }
+            float yaw = yaw(group.hitboxes.get(0), models, base);
             cannons.add(new Cannon(base, yaw, width, group.hitboxes.size()));
         }
         return cannons;
+    }
+
+    /**
+     * Which way the cannon is turned. The visible model is what rotates, so the nearest display
+     * entity wins; the interaction itself is only a box.
+     */
+    private static float yaw(Entity hitbox, List<Entity> models, Vec3 base) {
+        Display display = null;
+        ArmorStand stand = null;
+        double nearest = 2.0;
+        for (Entity model : models) {
+            double distance = horizontal(model.position(), base);
+            if (Math.abs(model.getY() - base.y) > 3.0 || distance > 2.0) continue;
+            if (model instanceof Display candidate && (display == null || distance < nearest)) {
+                display = candidate;
+                nearest = distance;
+            } else if (model instanceof ArmorStand candidate) {
+                stand = candidate;
+            }
+        }
+        if (display != null) return yaw(display);
+        if (hitbox.getYRot() != 0 || stand == null) return hitbox.getYRot();
+        return stand.getYRot();
+    }
+
+    /** A display's own yaw combined with the rotation in its transformation. */
+    static float yaw(Display display) {
+        Display.RenderState state = display.renderState();
+        if (state == null) return display.getYRot();
+        Transformation transformation = state.transformation().get(1.0F);
+        Vector3f front = new Vector3f(0.0F, 0.0F, 1.0F)
+            .rotate(transformation.rightRotation())
+            .rotate(transformation.leftRotation());
+        if (Math.hypot(front.x, front.z) < 0.1) return display.getYRot();
+        return display.getYRot() - (float) Math.toDegrees(Math.atan2(front.x, front.z));
     }
 
     /** The words floating on an entity: display text or a custom name. */

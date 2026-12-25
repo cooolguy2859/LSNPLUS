@@ -211,6 +211,33 @@ public class LsnClientTest implements FabricClientGameTest {
             check(count(extra, "Eye of Ender") == 1, "eye of ender alert: " + extra);
             c.takeScreenshot("alerts-all");
 
+            // The line follows the model: entity yaw and transformation rotation, in 45 degree steps.
+            world.getServer().runCommand("execute at @p run kill @e[type=!minecraft:player,distance=..40]");
+            c.waitTicks(20);
+            world.getServer().runCommand("execute at @p run summon minecraft:interaction ~ ~ ~6 {width:1.2f,height:1.2f}");
+            world.getServer().runCommand("execute at @p run summon minecraft:text_display ~ ~2.4 ~6 {text:\"Cannon\"}");
+            world.getServer().runCommand("execute at @p run summon minecraft:item_display ~ ~0.5 ~6 {Tags:[\"model\"],item:{id:\"minecraft:stone\"}}");
+            float[][] turns = {{0, 0, 1, 0}, {0.38268F, 0.92388F, 0, -45}, {0.70711F, 0.70711F, 0, -90}, {1, 0, 0, -180}, {0, 1, 45, 45}};
+            for (float[] turn : turns) {
+                world.getServer().runCommand("data merge entity @e[tag=model,limit=1] {Rotation:[" + turn[2] + "f,0f],transformation:{left_rotation:[0f,"
+                    + turn[0] + "f,0f," + turn[1] + "f],right_rotation:[0f,0f,0f,1f],translation:[0f,0f,0f],scale:[1f,1f,1f]}}");
+                c.waitTicks(20);
+                float yaw = c.computeOnClient(mc -> {
+                    try {
+                        var find = Class.forName("dev.cannonlines.CannonFinder").getDeclaredMethod("find", net.minecraft.client.Minecraft.class);
+                        find.setAccessible(true);
+                        Object cannon = ((List<?>) find.invoke(null, mc)).get(0);
+                        var get = cannon.getClass().getDeclaredMethod("yaw");
+                        get.setAccessible(true);
+                        return (Float) get.invoke(cannon);
+                    } catch (ReflectiveOperationException e) {
+                        throw new RuntimeException(e);
+                    }
+                });
+                double off = ((yaw - turn[3]) % 360 + 540) % 360 - 180;
+                check(Math.abs(off) < 2, "line follows a model turned to " + turn[3] + ": " + yaw);
+            }
+
             // HUD editor, driven by the mouse.
             c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add Someone"));
             c.runOnClient(mc -> mc.player.connection.sendCommand("enemyhud edit"));
