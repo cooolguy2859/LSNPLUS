@@ -121,7 +121,7 @@ public final class Sharing {
         message.addProperty("x", position.x);
         message.addProperty("y", position.y);
         message.addProperty("z", position.z);
-        if (!Live.send(message)) client.player.sendOverlayMessage(Component.literal("Ping not shared: LSN+ is offline."));
+        if (!Live.send(message)) client.player.displayClientMessage(Component.literal("Ping not shared: LSN+ is offline."), true);
     }
 
     /** Forgets what belonged to the last server or party, then tells the service of a changed mark. */
@@ -149,7 +149,7 @@ public final class Sharing {
         Vec3 position = new Vec3(message.get("x").getAsDouble(), message.get("y").getAsDouble(), message.get("z").getAsDouble());
         PINGS.removeIf(ping -> ping.player.equals(player));
         PINGS.add(new Ping(player, message.get("dim").getAsString(), position, System.currentTimeMillis() + LIFETIME_MS));
-        client.player.sendOverlayMessage(Component.literal(player + " placed a ping."));
+        client.player.displayClientMessage(Component.literal(player + " placed a ping."), true);
     }
 
     /** Other players' unexpired pings in the current dimension. */

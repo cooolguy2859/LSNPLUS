@@ -3,10 +3,10 @@ package dev.cannonlines;
 import net.lifesteal.lsnplus.client.LSNPlusClient;
 
 import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
@@ -15,7 +15,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -60,18 +60,18 @@ public final class CannonLinesClient implements ClientModInitializer {
         Hud.register(LSNPlusClient::isEnabled, java.util.List::of);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cannonlines", "pings"),
             (graphics, delta) -> { if (LSNPlusClient.isEnabled()) PingMarkers.render(graphics, pingPosition, sharing); });
-        pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        pingKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
             "key.cannonlines.distance_ping", InputConstants.Type.KEYSYM, InputConstants.KEY_1, Hud.KEY_CATEGORY
         ));
-        markEnemyKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        markEnemyKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
             "key.cannonlines.mark_enemy", InputConstants.Type.KEYSYM, InputConstants.KEY_J, Hud.KEY_CATEGORY
         ));
 
-        autoReconnectMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        autoReconnectMenuKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
             "key.cannonlines.auto_reconnect_menu", InputConstants.Type.KEYSYM, InputConstants.KEY_RSHIFT, Hud.KEY_CATEGORY
         ));
 
-        autoReconnectToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
+        autoReconnectToggleKey = KeyBindingHelper.registerKeyBinding(new KeyMapping(
             "key.cannonlines.auto_reconnect_toggle", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, Hud.KEY_CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
@@ -81,54 +81,54 @@ public final class CannonLinesClient implements ClientModInitializer {
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             HudCommands.register(dispatcher, () -> enabled && LSNPlusClient.isEnabled(), on -> { if (LSNPlusClient.isEnabled()) enabled = on; }, DEFAULT_LINE_LENGTH);
-            dispatcher.register(ClientCommands.literal("nether")
-                .then(ClientCommands.argument("x", StringArgumentType.word()).then(ClientCommands.argument("z", StringArgumentType.word())
+            dispatcher.register(ClientCommandManager.literal("nether")
+                .then(ClientCommandManager.argument("x", StringArgumentType.word()).then(ClientCommandManager.argument("z", StringArgumentType.word())
                     .executes(ctx -> { int x = parseCoordinate(StringArgumentType.getString(ctx,"x")); int z = parseCoordinate(StringArgumentType.getString(ctx,"z"));
                         ctx.getSource().sendFeedback(Component.literal("Nether coordinates: X " + Math.floorDiv(x, 8) + ", Z " + Math.floorDiv(z, 8)));
                         return Command.SINGLE_SUCCESS; })))
-                .then(ClientCommands.literal("overworld").then(ClientCommands.argument("x", StringArgumentType.word()).then(ClientCommands.argument("z", StringArgumentType.word())
+                .then(ClientCommandManager.literal("overworld").then(ClientCommandManager.argument("x", StringArgumentType.word()).then(ClientCommandManager.argument("z", StringArgumentType.word())
                     .executes(ctx -> { int x = parseCoordinate(StringArgumentType.getString(ctx,"x")); int z = parseCoordinate(StringArgumentType.getString(ctx,"z"));
                         ctx.getSource().sendFeedback(Component.literal("Overworld coordinates: X " + (x * 8) + ", Z " + (z * 8)));
                         return Command.SINGLE_SUCCESS; })))));
-            dispatcher.register(ClientCommands.literal("canon").then(ClientCommands.literal("dev").executes(ctx -> {
+            dispatcher.register(ClientCommandManager.literal("canon").then(ClientCommandManager.literal("dev").executes(ctx -> {
                 ctx.getSource().sendFeedback(Component.literal("Cannon Dev is active. Minecraft 26.3 | Development build."));
                 return Command.SINGLE_SUCCESS; })));
-            dispatcher.register(ClientCommands.literal("cannon")
-                .then(ClientCommands.literal("gui").executes(ctx -> { net.lifesteal.lsnplus.client.LSNPlusScreen.openSoon(); return Command.SINGLE_SUCCESS; }))
-                .then(ClientCommands.literal("reach").then(ClientCommands.argument("blocks", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,500))
+            dispatcher.register(ClientCommandManager.literal("cannon")
+                .then(ClientCommandManager.literal("gui").executes(ctx -> { net.lifesteal.lsnplus.client.LSNPlusScreen.openSoon(); return Command.SINGLE_SUCCESS; }))
+                .then(ClientCommandManager.literal("reach").then(ClientCommandManager.argument("blocks", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,500))
                     .executes(ctx -> { int length = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx,"blocks"); Settings.set("lines.length", length);
                         ctx.getSource().sendFeedback(Component.literal("Particle line length set to " + length + " blocks")); return Command.SINGLE_SUCCESS; })))
-                .then(ClientCommands.literal("turnoff").then(ClientCommands.literal("hp").executes(ctx -> { hpDisplayEnabled = false; ctx.getSource().sendFeedback(Component.literal("Block HP display: OFF")); return Command.SINGLE_SUCCESS; })))
-                .then(ClientCommands.literal("turnon").then(ClientCommands.literal("hp").executes(ctx -> { hpDisplayEnabled = true; ctx.getSource().sendFeedback(Component.literal("Block HP display: ON")); return Command.SINGLE_SUCCESS; })))
-                .then(ClientCommands.literal("guide").then(ClientCommands.literal("on").executes(ctx -> { placementGuideEnabled = true; ctx.getSource().sendFeedback(Component.literal("Cannon placement guide: ON")); return Command.SINGLE_SUCCESS; }))
-                    .then(ClientCommands.literal("off").executes(ctx -> { placementGuideEnabled = false; ctx.getSource().sendFeedback(Component.literal("Cannon placement guide: OFF")); return Command.SINGLE_SUCCESS; }))));
+                .then(ClientCommandManager.literal("turnoff").then(ClientCommandManager.literal("hp").executes(ctx -> { hpDisplayEnabled = false; ctx.getSource().sendFeedback(Component.literal("Block HP display: OFF")); return Command.SINGLE_SUCCESS; })))
+                .then(ClientCommandManager.literal("turnon").then(ClientCommandManager.literal("hp").executes(ctx -> { hpDisplayEnabled = true; ctx.getSource().sendFeedback(Component.literal("Block HP display: ON")); return Command.SINGLE_SUCCESS; })))
+                .then(ClientCommandManager.literal("guide").then(ClientCommandManager.literal("on").executes(ctx -> { placementGuideEnabled = true; ctx.getSource().sendFeedback(Component.literal("Cannon placement guide: ON")); return Command.SINGLE_SUCCESS; }))
+                    .then(ClientCommandManager.literal("off").executes(ctx -> { placementGuideEnabled = false; ctx.getSource().sendFeedback(Component.literal("Cannon placement guide: OFF")); return Command.SINGLE_SUCCESS; }))));
 
 
             // Lifesteal owns /cannon, so use a unique root for AFK control.
-            dispatcher.register(ClientCommands.literal("clafk").executes(ctx -> {
+            dispatcher.register(ClientCommandManager.literal("clafk").executes(ctx -> {
                 autoReconnect.toggle(Minecraft.getInstance());
                 return Command.SINGLE_SUCCESS;
-            }).then(ClientCommands.literal("status").executes(ctx -> {
+            }).then(ClientCommandManager.literal("status").executes(ctx -> {
                 ctx.getSource().sendFeedback(Component.literal("Auto-Reconnect: " + autoReconnect.getStatus()
                     + " | Server: " + autoReconnect.getServerName()
                     + " | Attempts: " + autoReconnect.getAttempts()));
                 return Command.SINGLE_SUCCESS;
             })));
 
-            dispatcher.register(ClientCommands.literal("cannonparty")
-                .then(ClientCommands.literal("join")
-                    .then(ClientCommands.argument("code", StringArgumentType.word()).executes(context -> {
+            dispatcher.register(ClientCommandManager.literal("cannonparty")
+                .then(ClientCommandManager.literal("join")
+                    .then(ClientCommandManager.argument("code", StringArgumentType.word()).executes(context -> {
                         boolean ok = Sharing.join(StringArgumentType.getString(context, "code"));
                         context.getSource().sendFeedback(Component.literal(ok ? "Pings and marks are now " + Sharing.status() + "."
                             : "Party code must be 3-24 letters, numbers, _ or -."));
                         return Command.SINGLE_SUCCESS;
                     })))
-                .then(ClientCommands.literal("leave").executes(context -> {
+                .then(ClientCommandManager.literal("leave").executes(context -> {
                     Sharing.join(null);
                     context.getSource().sendFeedback(Component.literal("Pings and marks are now " + Sharing.status() + "."));
                     return Command.SINGLE_SUCCESS;
                 }))
-                .then(ClientCommands.literal("status").executes(context -> {
+                .then(ClientCommandManager.literal("status").executes(context -> {
                     context.getSource().sendFeedback(Component.literal("Pings and marks are " + Sharing.status() + "."));
                     return Command.SINGLE_SUCCESS;
                 })));
@@ -151,7 +151,7 @@ public final class CannonLinesClient implements ClientModInitializer {
         while (autoReconnectToggleKey.consumeClick()) autoReconnect.toggle(client);
         Hud.tick(client);
         while (autoReconnectMenuKey.consumeClick()) {
-            client.gui.setScreen(new AutoReconnectScreen(autoReconnect));
+            client.setScreen(new AutoReconnectScreen(autoReconnect));
         }
         if (client.level == null || client.player == null) {
             markedPlayerId = null;
@@ -182,7 +182,7 @@ public final class CannonLinesClient implements ClientModInitializer {
             return enemy ? 0xFFFF3333 : 0;
         }
         EntityType<?> type = entity.getType();
-        boolean tracked = type == EntityTypes.EYE_OF_ENDER || type == EntityTypes.VEX || type == EntityTypes.TNT;
+        boolean tracked = type == EntityType.EYE_OF_ENDER || type == EntityType.VEX || type == EntityType.TNT;
         return tracked ? 0xFFFFFFFF : 0;
     }
 
@@ -211,11 +211,11 @@ public final class CannonLinesClient implements ClientModInitializer {
 
     public static void openHudEditor() {
         Minecraft client = Minecraft.getInstance();
-        if (client != null) client.gui.setScreen(new HudEditorScreen());
+        if (client != null) client.setScreen(new HudEditorScreen());
     }
 
     public static void openAutoReconnectScreen() {
-        if (instance != null) Minecraft.getInstance().gui.setScreen(new AutoReconnectScreen(instance.autoReconnect));
+        if (instance != null) Minecraft.getInstance().setScreen(new AutoReconnectScreen(instance.autoReconnect));
     }
 
     public static boolean isLinesEnabled() { return instance != null && instance.enabled; }
@@ -232,16 +232,16 @@ public final class CannonLinesClient implements ClientModInitializer {
         if (target != null && target != client.player) {
             if (target.getUUID().equals(markedPlayerId)) {
                 clearMarkedPlayer(client);
-                client.player.sendOverlayMessage(Component.literal("Enemy highlight removed."));
+                client.player.displayClientMessage(Component.literal("Enemy highlight removed."), true);
             } else {
                 clearMarkedPlayer(client);
                 markedPlayerId = target.getUUID();
                 markedUntilMillis = System.currentTimeMillis() + MARK_DURATION_MILLIS;
                 markedPlayerWasGlowing = target.isCurrentlyGlowing();
-                client.player.sendOverlayMessage(Component.literal("Marked " + target.getName().getString()));
+                client.player.displayClientMessage(Component.literal("Marked " + target.getName().getString()), true);
             }
         } else {
-            client.player.sendOverlayMessage(Component.literal("Look directly at a player to mark them."));
+            client.player.displayClientMessage(Component.literal("Look directly at a player to mark them."), true);
         }
     }
 
@@ -287,7 +287,7 @@ public final class CannonLinesClient implements ClientModInitializer {
     private void createDistancePing(Minecraft client) {
         HitResult hit = client.player.pick(PING_RAYCAST_DISTANCE, 1.0F, false);
         if (!(hit instanceof BlockHitResult blockHit) || hit.getType() != HitResult.Type.BLOCK) {
-            client.player.sendOverlayMessage(Component.literal("Distance Ping: look at a block or location first."));
+            client.player.displayClientMessage(Component.literal("Distance Ping: look at a block or location first."), true);
             return;
         }
 

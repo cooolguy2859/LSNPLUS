@@ -3,7 +3,7 @@ package dev.cannonlines;
 import com.mojang.blaze3d.platform.InputConstants;
 import java.util.EnumMap;
 import java.util.Map;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -55,15 +55,15 @@ final class HudEditorScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         Theme.backdrop(graphics, width, height);
         for (int x = width / 2 % 20; x < width; x += 20) graphics.fill(x, 0, x + 1, height, 0x14FFFFFF);
         for (int y = height / 2 % 20; y < height; y += 20) graphics.fill(0, y, width, y + 1, 0x14FFFFFF);
         Theme.glow(graphics, width / 2 - 170, height / 2 - 46, 340, 98);
         Theme.panel(graphics, width / 2 - 170, height / 2 - 46, 340, 98, Theme.ACCENT, 0xF4);
-        graphics.centeredText(font, "HUD EDITOR", width / 2, height / 2 - 38, Theme.TEXT);
-        graphics.centeredText(font, "Drag to move  \u2022  drag edges to resize  \u2022  scroll to scale", width / 2, height / 2 - 26, Theme.MUTED);
-        graphics.centeredText(font, "Selected: " + selected.title + " (" + selected.scale() + "%)", width / 2, height / 2 - 13, Theme.ACCENT);
+        graphics.drawCenteredString(font, "HUD EDITOR", width / 2, height / 2 - 38, Theme.TEXT);
+        graphics.drawCenteredString(font, "Drag to move  \u2022  drag edges to resize  \u2022  scroll to scale", width / 2, height / 2 - 26, Theme.MUTED);
+        graphics.drawCenteredString(font, "Selected: " + selected.title + " (" + selected.scale() + "%)", width / 2, height / 2 - 13, Theme.ACCENT);
         bounds.clear();
         for (Hud.Panel panel : Hud.Panel.values()) {
             Hud.Bounds b = Hud.draw(panel, graphics, minecraft);
@@ -73,10 +73,10 @@ final class HudEditorScreen extends Screen {
                 drawResizeHandles(graphics, b);
             }
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mouseX, mouseY, delta);
     }
 
-    private static void drawResizeHandles(GuiGraphicsExtractor graphics, Hud.Bounds b) {
+    private static void drawResizeHandles(GuiGraphics graphics, Hud.Bounds b) {
         int color = 0xFF70E0C0;
         int midX = b.x() + b.width() / 2;
         int midY = b.y() + b.height() / 2;

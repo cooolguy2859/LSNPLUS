@@ -3,7 +3,7 @@ package dev.cannonlines;
 import java.util.function.BooleanSupplier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.sounds.SoundManager;
@@ -24,7 +24,7 @@ public final class Theme {
     private Theme() {}
 
     /** A rectangle with its corner pixels cut, which reads as rounded at GUI scale. */
-    public static void round(GuiGraphicsExtractor g, int x, int y, int w, int h, int color) {
+    public static void round(GuiGraphics g, int x, int y, int w, int h, int color) {
         g.fill(x + 2, y, x + w - 2, y + 1, color);
         g.fill(x + 1, y + 1, x + w - 1, y + 2, color);
         g.fill(x, y + 2, x + w, y + h - 2, color);
@@ -33,7 +33,7 @@ public final class Theme {
     }
 
     /** Shadow, border, dark body and a two-colour accent line along the top. */
-    public static void panel(GuiGraphicsExtractor g, int x, int y, int w, int h, int accent, int alpha) {
+    public static void panel(GuiGraphics g, int x, int y, int w, int h, int accent, int alpha) {
         round(g, x + 2, y + 3, w, h, 0x50000000);
         round(g, x, y, w, h, alpha << 24 | 0x2C3A50);
         g.fillGradient(x + 1, y + 1, x + w - 1, y + h - 1, alpha << 24 | 0x152033, alpha << 24 | 0x0A0F1A);
@@ -41,7 +41,7 @@ public final class Theme {
         g.fill(x + w / 2, y + 1, x + w - 3, y + 3, ACCENT_2);
     }
 
-    public static void backdrop(GuiGraphicsExtractor g, int w, int h) {
+    public static void backdrop(GuiGraphics g, int w, int h) {
         g.fillGradient(0, 0, w, h, 0xB0060B16, 0xD0030509);
     }
 
@@ -68,23 +68,23 @@ public final class Theme {
     }
 
     /** A soft halo around a screen's panel and a light that runs along its top line. */
-    public static void glow(GuiGraphicsExtractor g, int x, int y, int w, int h) {
+    public static void glow(GuiGraphics g, int x, int y, int w, int h) {
         for (int i = 1; i <= 3; i++) {
             round(g, x - i, y - i, w + i * 2, h + i * 2, (0x1C - i * 6) << 24 | ACCENT_2 & 0xFFFFFF);
         }
     }
 
-    public static void shimmer(GuiGraphicsExtractor g, int x, int y, int w) {
+    public static void shimmer(GuiGraphics g, int x, int y, int w) {
         int travel = w - 46;
         int at = x + 3 + (int) (System.nanoTime() / 8_000_000L % (travel * 2L));
         if (at < x + 3 + travel) g.fillGradient(at, y + 1, at + 40, y + 3, 0x90FFFFFF, 0x50FFFFFF);
     }
 
     /** A small coloured tag; returns its width. */
-    public static int pill(GuiGraphicsExtractor g, Font font, String text, int right, int y, int color) {
+    public static int pill(GuiGraphics g, Font font, String text, int right, int y, int color) {
         int w = font.width(text) + 10;
         round(g, right - w, y, w, 12, 0x40000000 | color & 0xFFFFFF);
-        g.text(font, text, right - w + 5, y + 2, color, false);
+        g.drawString(font, text, right - w + 5, y + 2, color, false);
         return w;
     }
 
@@ -125,7 +125,7 @@ public final class Theme {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             Font font = Minecraft.getInstance().font;
             boolean on = selected.getAsBoolean();
             boolean hot = isHoveredOrFocused();
@@ -135,10 +135,10 @@ public final class Theme {
                 mix(on ? 0xFF22424D : 0xFF192438, 0xFF263857, fade), mix(on ? 0xFF172C36 : 0xFF111929, 0xFF18243A, fade));
             int color = on || hot ? TEXT : 0xFFC2CFE2;
             if (icon.isEmpty()) {
-                g.centeredText(font, getMessage(), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, color);
+                g.drawCenteredString(font, getMessage(), getX() + getWidth() / 2, getY() + (getHeight() - 8) / 2, color);
             } else {
-                g.item(icon, getX() + 5, getY() + (getHeight() - 16) / 2);
-                g.text(font, getMessage(), getX() + 24, getY() + (getHeight() - 8) / 2, color, false);
+                g.renderItem(icon, getX() + 5, getY() + (getHeight() - 16) / 2);
+                g.drawString(font, getMessage(), getX() + 24, getY() + (getHeight() - 8) / 2, color, false);
             }
         }
 
@@ -178,7 +178,7 @@ public final class Theme {
         }
 
         @Override
-        protected void extractContents(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
+        protected void renderContents(GuiGraphics g, int mouseX, int mouseY, float delta) {
             boolean on = state.getAsBoolean();
             knob = knob < 0 ? on ? 1.0F : 0.0F : approach(knob, on ? 1.0F : 0.0F, moved);
             moved = System.nanoTime();

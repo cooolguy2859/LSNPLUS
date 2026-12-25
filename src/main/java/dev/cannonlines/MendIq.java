@@ -48,7 +48,7 @@ public final class MendIq {
         try {
             var constructor = Class.forName("dev.mendinginfo.MendingSettingsScreen").getDeclaredConstructor(Screen.class);
             constructor.setAccessible(true);
-            Minecraft.getInstance().gui.setScreen((Screen) constructor.newInstance(parent));
+            Minecraft.getInstance().setScreen((Screen) constructor.newInstance(parent));
         } catch (ReflectiveOperationException | RuntimeException e) {
             System.err.println("[LSN+] Could not open Mend IQ settings: " + e);
         }

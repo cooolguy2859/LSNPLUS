@@ -2,7 +2,7 @@ package dev.cannonlines;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -20,14 +20,14 @@ public final class PingMarkers {
         cameraPos = position;
     }
 
-    static void render(GuiGraphicsExtractor graphics, Vec3 own, Sharing sharing) {
+    static void render(GuiGraphics graphics, Vec3 own, Sharing sharing) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || cameraPos == null) return;
         for (Sharing.Ping ping : sharing.visiblePings(client)) draw(graphics, client.font, ping.position(), ping.player() + " ");
         if (own != null) draw(graphics, client.font, own, "");
     }
 
-    private static void draw(GuiGraphicsExtractor graphics, Font font, Vec3 position, String name) {
+    private static void draw(GuiGraphics graphics, Font font, Vec3 position, String name) {
         Vec3 relative = position.subtract(cameraPos);
         Vector4f point = new Vector4f((float) relative.x, (float) relative.y, (float) relative.z, 1.0F);
         CAMERA.transform(point);
@@ -44,7 +44,7 @@ public final class PingMarkers {
         graphics.pose().translate(x, y);
         graphics.pose().scale(scale, scale);
         graphics.fill(-width / 2 - 2, -20, width - width / 2 + 2, -9, 0x60000000);
-        graphics.text(font, label, -width / 2, -18, 0xFFFFFFFF, true);
+        graphics.drawString(font, label, -width / 2, -18, 0xFFFFFFFF, true);
         graphics.pose().rotate((float) (Math.PI / 4));
         graphics.pose().scale(0.5F, 0.5F);
         graphics.fill(-5, -5, 5, 5, 0xFFFFFFFF);

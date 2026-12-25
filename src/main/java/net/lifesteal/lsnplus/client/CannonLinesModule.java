@@ -3,7 +3,7 @@ package net.lifesteal.lsnplus.client;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import dev.cannonlines.CannonLinesClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -25,7 +25,7 @@ final class CannonLinesModule {
         trailsEnabled = CannonLinesClient.getSavedBoolean("module.trails", true);
         hitBlockEnabled = CannonLinesClient.getSavedBoolean("module.hit_block", true);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommands.literal("cannondev").executes(context -> {
+            dispatcher.register(ClientCommandManager.literal("cannondev").executes(context -> {
                 if (!isDeveloper()) {
                     context.getSource().sendFeedback(Component.literal("You are not on the LSN+ developer list."));
                     return 0;
@@ -33,7 +33,7 @@ final class CannonLinesModule {
                 context.getSource().sendFeedback(Component.literal("LSN+ developer tools: trails="
                         + (CannonLinesClient.isLinesEnabled() ? "ON" : "OFF") + ", hit-block=" + (hitBlockEnabled ? "ON" : "OFF")));
                 return Command.SINGLE_SUCCESS;
-            }).then(ClientCommands.literal("trails").then(ClientCommands.argument("state", StringArgumentType.word())
+            }).then(ClientCommandManager.literal("trails").then(ClientCommandManager.argument("state", StringArgumentType.word())
                     .executes(context -> {
                         if (!isDeveloper()) return 0;
                         String state = StringArgumentType.getString(context, "state");
@@ -43,13 +43,13 @@ final class CannonLinesModule {
                         context.getSource().sendFeedback(Component.literal("Cannon trails " + state.toUpperCase()));
                         return Command.SINGLE_SUCCESS;
                     }))));
-            dispatcher.register(ClientCommands.literal("cannon").then(ClientCommands.literal("hitblock")
-                    .then(ClientCommands.literal("on").executes(context -> {
+            dispatcher.register(ClientCommandManager.literal("cannon").then(ClientCommandManager.literal("hitblock")
+                    .then(ClientCommandManager.literal("on").executes(context -> {
                         hitBlockEnabled = true;
                         CannonLinesClient.setPlacementGuideEnabled(true);
                         context.getSource().sendFeedback(Component.literal("Cannon hit-block marker ON"));
                         return Command.SINGLE_SUCCESS;
-                    })).then(ClientCommands.literal("off").executes(context -> {
+                    })).then(ClientCommandManager.literal("off").executes(context -> {
                         hitBlockEnabled = false;
                         CannonLinesClient.setPlacementGuideEnabled(false);
                         context.getSource().sendFeedback(Component.literal("Cannon hit-block marker OFF"));
@@ -106,7 +106,7 @@ final class CannonLinesModule {
         Object l=readField(c,"level"); return l==null?readField(c,"world"):l;
     }
     private static void send(Minecraft c,String m) {
-        if(c.player!=null)c.player.sendSystemMessage(Component.literal(m));
+        if(c.player!=null)c.player.displayClientMessage(Component.literal(m), false);
     }
     private static double distance(Object p,double x,double y,double z) {
         double dx=number(p,"getX")-x,dy=number(p,"getY")-y,dz=number(p,"getZ")-z;

@@ -52,6 +52,6 @@ public final class HubJoin {
         tries++;
         wait = RETRY_DELAY;
         client.player.connection.sendCommand("joinlifesteal");
-        client.player.sendOverlayMessage(Component.literal("LSN+: in a hub, sent /joinlifesteal"));
+        client.player.displayClientMessage(Component.literal("LSN+: in a hub, sent /joinlifesteal"), true);
     }
 }

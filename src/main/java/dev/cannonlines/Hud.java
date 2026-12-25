@@ -14,8 +14,8 @@ import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.PlayerFaceRenderer;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -117,7 +117,7 @@ final class Hud {
     }
 
     private static boolean editing(Minecraft client) {
-        return client.gui.screen() instanceof HudEditorScreen;
+        return client.screen instanceof HudEditorScreen;
     }
 
     /** Commands run while chat is open, so the editor opens on a later tick. */
@@ -138,19 +138,19 @@ final class Hud {
 
     static void tick(Minecraft client) {
         ring(client);
-        if (openEditor && client.gui.screen() == null) {
+        if (openEditor && client.screen == null) {
             openEditor = false;
-            client.gui.setScreen(new HudEditorScreen());
+            client.setScreen(new HudEditorScreen());
         }
     }
 
-    static Bounds draw(Panel panel, GuiGraphicsExtractor graphics, Minecraft client) {
+    static Bounds draw(Panel panel, GuiGraphics graphics, Minecraft client) {
         if (panel == Panel.ENEMY) return drawEnemies(graphics, client, true);
         return drawAlerts(graphics, client.font, List.of(
             new Row("Cannon \u2022 24 blocks", 0xFFFFFFFF), new Row("Raid TNT \u2022 12 blocks", 0xFFFF5555)));
     }
 
-    private static Bounds drawEnemies(GuiGraphicsExtractor graphics, Minecraft client, boolean preview) {
+    private static Bounds drawEnemies(GuiGraphics graphics, Minecraft client, boolean preview) {
         Set<String> online = EnemyList.online(client);
         List<String> names = EnemyList.sorted(online);
         if (preview && names.isEmpty()) names = List.of("EnemyPlayer1", "EnemyPlayer2");
@@ -172,7 +172,7 @@ final class Hud {
         graphics.pose().translate(x, y);
         graphics.pose().scale(scale, scale);
         Theme.panel(graphics, 0, 0, ENEMY_WIDTH, height, Theme.DANGER, 0xD8);
-        graphics.text(font, "ENEMIES", 7, 8, Theme.TEXT, true);
+        graphics.drawString(font, "ENEMIES", 7, 8, Theme.TEXT, true);
         Theme.pill(graphics, font, onlineCount + "/" + names.size() + " online", ENEMY_WIDTH - 5, 6,
             onlineCount > 0 ? Theme.DANGER : Theme.MUTED);
         graphics.fill(6, 21, ENEMY_WIDTH - 6, 22, Theme.EDGE);
@@ -183,25 +183,25 @@ final class Hud {
             if (isOnline) Theme.round(graphics, 4, rowY - 2, ENEMY_WIDTH - 8, 13, 0x30FF5566);
             PlayerInfo info = client.getConnection() == null ? null : client.getConnection().getPlayerInfo(name);
             if (info != null) {
-                PlayerFaceExtractor.extractRenderState(graphics, info.getSkin(), 7, rowY, 9);
+                PlayerFaceRenderer.draw(graphics, info.getSkin(), 7, rowY, 9);
             } else {
                 graphics.fill(7, rowY, 16, rowY + 9, 0xFF2A364A);
-                graphics.centeredText(font, name.substring(0, 1).toUpperCase(Locale.ROOT), 12, rowY + 1, Theme.MUTED);
+                graphics.drawCenteredString(font, name.substring(0, 1).toUpperCase(Locale.ROOT), 12, rowY + 1, Theme.MUTED);
             }
             String status = isOnline ? "ONLINE" : "OFF";
             int color = isOnline ? Theme.TEXT : Theme.MUTED;
-            graphics.text(font, font.plainSubstrByWidth(name, ENEMY_WIDTH - font.width(status) - 40), 20, rowY + 1, color, true);
-            graphics.text(font, status, ENEMY_WIDTH - font.width(status) - 8, rowY + 1, isOnline ? 0xFF55FF88 : Theme.MUTED, false);
+            graphics.drawString(font, font.plainSubstrByWidth(name, ENEMY_WIDTH - font.width(status) - 40), 20, rowY + 1, color, true);
+            graphics.drawString(font, status, ENEMY_WIDTH - font.width(status) - 8, rowY + 1, isOnline ? 0xFF55FF88 : Theme.MUTED, false);
             graphics.fill(ENEMY_WIDTH - font.width(status) - 14, rowY + 3, ENEMY_WIDTH - font.width(status) - 11, rowY + 6,
                 isOnline ? 0xFF55FF88 : 0xFF56647A);
             rowY += 14;
         }
-        if (extra > 0) graphics.text(font, "+ " + extra + " more (/enemy list)", 7, rowY + 1, Theme.MUTED, false);
+        if (extra > 0) graphics.drawString(font, "+ " + extra + " more (/enemy list)", 7, rowY + 1, Theme.MUTED, false);
         graphics.pose().popMatrix();
         return new Bounds(x, y, width, scaledHeight);
     }
 
-    private static Bounds drawAlerts(GuiGraphicsExtractor graphics, Font font, List<Row> rows) {
+    private static Bounds drawAlerts(GuiGraphics graphics, Font font, List<Row> rows) {
         int contentWidth = 0;
         for (Row row : rows) contentWidth = Math.max(contentWidth, font.width(row.text().replace(" \u2022 ", "")) + 46);
         int contentHeight = rows.size() * 23 - 3;
@@ -229,9 +229,9 @@ final class Hud {
             Theme.round(graphics, 0, rowY, contentWidth, 20, Theme.EDGE);
             graphics.fillGradient(1, rowY + 1, contentWidth - 1, rowY + 19, 0xE8162236, 0xE80A0F1A);
             graphics.fill(1, rowY + 3, 3, rowY + 17, accent);
-            graphics.item(new ItemStack(icon), 5, rowY + 2);
-            graphics.text(font, name, 25, rowY + 6, row.color(), true);
-            graphics.text(font, distance, contentWidth - font.width(distance) - 6, rowY + 6, accent, false);
+            graphics.renderItem(new ItemStack(icon), 5, rowY + 2);
+            graphics.drawString(font, name, 25, rowY + 6, row.color(), true);
+            graphics.drawString(font, distance, contentWidth - font.width(distance) - 6, rowY + 6, accent, false);
             rowY += 23;
         }
         graphics.pose().popMatrix();

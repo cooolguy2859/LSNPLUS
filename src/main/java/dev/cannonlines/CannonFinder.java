@@ -8,7 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
@@ -41,12 +41,12 @@ final class CannonFinder {
         List<Entity> models = new ArrayList<>();
         for (Entity entity : client.level.entitiesForRendering()) {
             if (!entity.isAlive()) continue;
-            if (entity.getType() == EntityTypes.INTERACTION) hitboxes.add(entity);
-            if (entity.getType() == EntityTypes.ITEM_DISPLAY || entity.getType() == EntityTypes.BLOCK_DISPLAY
+            if (entity.getType() == EntityType.INTERACTION) hitboxes.add(entity);
+            if (entity.getType() == EntityType.ITEM_DISPLAY || entity.getType() == EntityType.BLOCK_DISPLAY
                     || entity instanceof ArmorStand) models.add(entity);
             if (!text(entity).toLowerCase(Locale.ROOT).contains("cannon")) continue;
-            if (entity.getType() != EntityTypes.TEXT_DISPLAY && !(entity instanceof ArmorStand)
-                    && entity.getType() != EntityTypes.INTERACTION) continue;
+            if (entity.getType() != EntityType.TEXT_DISPLAY && !(entity instanceof ArmorStand)
+                    && entity.getType() != EntityType.INTERACTION) continue;
             Group group = near(groups, entity.position(), 1.5);
             if (group == null) groups.add(new Group(entity.position()));
             else group.labelY = Math.max(group.labelY, entity.getY());

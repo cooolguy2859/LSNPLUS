@@ -52,7 +52,7 @@ public final class AutoReconnectManager {
         if (enabled) {
             disable();
             if (client.player != null) {
-                client.player.sendOverlayMessage(Component.literal("CannonLines Auto-Reconnect: OFF"));
+                client.player.displayClientMessage(Component.literal("CannonLines Auto-Reconnect: OFF"), true);
             }
             return;
         }
@@ -64,7 +64,7 @@ public final class AutoReconnectManager {
         if (lastServer == null) {
             status = "Join a multiplayer server first";
             if (client.player != null) {
-                client.player.sendSystemMessage(Component.literal("Auto-Reconnect: join a server first so CannonLines can save it."));
+                client.player.displayClientMessage(Component.literal("Auto-Reconnect: join a server first so CannonLines can save it."), false);
             }
             return;
         }
@@ -78,7 +78,7 @@ public final class AutoReconnectManager {
         status = "Enabled";
         if (client.player != null && client.player.connection != null) {
             client.player.connection.sendCommand("joinlifesteal");
-            client.player.sendOverlayMessage(Component.literal("Auto-Reconnect: ON • sent /joinlifesteal"));
+            client.player.displayClientMessage(Component.literal("Auto-Reconnect: ON • sent /joinlifesteal"), true);
         }
     }
 
@@ -111,13 +111,13 @@ public final class AutoReconnectManager {
                 if (joinCommandDelay-- == 0 && enabled && client.player.connection != null) {
                     client.player.connection.sendCommand("joinlifesteal");
                     status = "Connected • sent /joinlifesteal";
-                    client.player.sendOverlayMessage(Component.literal("CannonLines: sent /joinlifesteal after reconnecting."));
+                    client.player.displayClientMessage(Component.literal("CannonLines: sent /joinlifesteal after reconnecting."), true);
                 }
             }
             return;
         }
 
-        if (!enabled || lastServer == null || !(client.gui.screen() instanceof DisconnectedScreen disconnectedScreen)) {
+        if (!enabled || lastServer == null || !(client.screen instanceof DisconnectedScreen disconnectedScreen)) {
             return;
         }
 
@@ -155,7 +155,7 @@ public final class AutoReconnectManager {
         connectInProgress = true;
         connectAttemptTicks = 0;
         status = "Reconnecting • attempt " + attempts + "/" + MAX_ATTEMPTS;
-        Screen parent = client.gui.screen();
+        Screen parent = client.screen;
         ConnectScreen.startConnecting(parent, client, ServerAddress.parseString(lastServer.ip), lastServer, false, null);
     }
 

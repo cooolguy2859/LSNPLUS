@@ -91,7 +91,7 @@ abstract class KeyboardHandlerMixin {
         }
 
         if (!HotbarRepeatConfig.anyKeySwaps() || !releasedLastHeldKey
-                || lsnplus$heldKeys.isEmpty() || minecraft.gui.screen() != null) {
+                || lsnplus$heldKeys.isEmpty() || minecraft.screen != null) {
             if (lsnplus$heldKeys.isEmpty()) lsnplus$spaceInterrupted = false;
             return;
         }

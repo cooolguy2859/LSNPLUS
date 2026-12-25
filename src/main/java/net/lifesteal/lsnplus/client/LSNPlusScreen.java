@@ -9,13 +9,13 @@ import dev.cannonlines.Sharing;
 import dev.cannonlines.Sounds;
 import dev.cannonlines.Theme;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.keybinding.v1.KeyBindingHelper;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -73,18 +73,18 @@ public final class LSNPlusScreen extends Screen {
 
     static void register() {
         KeyMapping.Category category = dev.cannonlines.Keys.category();
-        KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.lsnplus.menu",
+        KeyMapping key = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.lsnplus.menu",
             InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
-            ClientCommands.literal("lsn").executes(context -> {
+            ClientCommandManager.literal("lsn").executes(context -> {
                 openSoon();
                 return 1;
             })));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (key.consumeClick()) openRequested = true;
-            if (openRequested && client.gui.screen() == null) {
+            if (openRequested && client.screen == null) {
                 openRequested = false;
-                client.gui.setScreen(new LSNPlusScreen(null));
+                client.setScreen(new LSNPlusScreen(null));
             }
         });
     }
@@ -198,16 +198,16 @@ public final class LSNPlusScreen extends Screen {
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
+    public void render(GuiGraphics graphics, int mouseX, int mouseY, float delta) {
         Theme.backdrop(graphics, width, height);
         float opened = Theme.opening(openedAt);
         graphics.pose().pushMatrix();
         graphics.pose().translate(0, (1 - opened) * 14);
         Theme.glow(graphics, left, top, shellWidth, shellHeight);
         Theme.panel(graphics, left, top, shellWidth, shellHeight, Theme.ACCENT, 0xF4);
-        graphics.text(font, "LSN+", left + 10, top + 14, Theme.TEXT, true);
+        graphics.drawString(font, "LSN+", left + 10, top + 14, Theme.TEXT, true);
         Theme.shimmer(graphics, left, top, shellWidth);
-        graphics.text(font, "Control Center  \u203a  " + page.title, left + 40, top + 14, Theme.MUTED, false);
+        graphics.drawString(font, "Control Center  \u203a  " + page.title, left + 40, top + 14, Theme.MUTED, false);
         String version = FabricLoader.getInstance().getModContainer("lsnplus")
             .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
         Theme.pill(graphics, font, "v" + version, left + shellWidth - 8, top + 12, Theme.ACCENT);
@@ -219,15 +219,15 @@ public final class LSNPlusScreen extends Screen {
             boolean hot = mouseX >= x && mouseX < left + shellWidth - 8 && mouseY >= label.y() && mouseY < label.y() + 24;
             Theme.round(graphics, x, label.y(), shellWidth - 106, 24, hot ? 0xFF1E2B43 : 0xFF151F31);
             graphics.fill(x + 1, label.y() + 4, x + 3, label.y() + 20, hot ? Theme.ACCENT_2 : Theme.ACCENT);
-            graphics.item(label.icon(), x + 7, label.y() + 4);
-            graphics.text(font, label.title(), x + 28, label.y() + 4, Theme.TEXT, true);
-            graphics.text(font, label.detail(), x + 28, label.y() + 14, Theme.MUTED, false);
+            graphics.renderItem(label.icon(), x + 7, label.y() + 4);
+            graphics.drawString(font, label.title(), x + 28, label.y() + 4, Theme.TEXT, true);
+            graphics.drawString(font, label.detail(), x + 28, label.y() + 14, Theme.MUTED, false);
         }
         if (page == Page.KEYS) {
             int y = top + 40;
             for (KeyMapping key : Keys.managed()) {
                 Theme.round(graphics, x, y - 1, shellWidth - 204, 20, 0xFF151F31);
-                graphics.text(font, font.plainSubstrByWidth(Component.translatable(key.getName()).getString(), shellWidth - 214),
+                graphics.drawString(font, font.plainSubstrByWidth(Component.translatable(key.getName()).getString(), shellWidth - 214),
                     x + 7, y + 5, Theme.TEXT, false);
                 y += KEY_ROW;
             }
@@ -235,12 +235,12 @@ public final class LSNPlusScreen extends Screen {
         if (page == Page.ONLINE) {
             String[] help = {"Global chat", "/lsnchat <message>", "/lsnchat history", "",
                 "Enemy list, shared by everyone", "/enemy add <player>", "/enemy remove <player>", "/enemy list"};
-            for (int i = 0; i < help.length; i++) graphics.text(font, help[i], x + 4, top + 42 + i * 12, 0xFFD7E2F0, false);
+            for (int i = 0; i < help.length; i++) graphics.drawString(font, help[i], x + 4, top + 42 + i * 12, 0xFFD7E2F0, false);
         }
         if (!notice.isEmpty()) {
-            graphics.text(font, font.plainSubstrByWidth(notice, shellWidth - 108), x, top + shellHeight - 18, Theme.ACCENT, false);
+            graphics.drawString(font, font.plainSubstrByWidth(notice, shellWidth - 108), x, top + shellHeight - 18, Theme.ACCENT, false);
         }
-        super.extractRenderState(graphics, mouseX, mouseY, delta);
+        super.render(graphics, mouseX, mouseY, delta);
         float target = top + 40 + page.ordinal() * 24;
         marker = marker < 0 ? target : Theme.approach(marker, target, lastFrame);
         lastFrame = System.nanoTime();
@@ -251,7 +251,7 @@ public final class LSNPlusScreen extends Screen {
     @Override
     public void onClose() {
         Sounds.close();
-        minecraft.gui.setScreen(parent);
+        minecraft.setScreen(parent);
     }
 
     @Override

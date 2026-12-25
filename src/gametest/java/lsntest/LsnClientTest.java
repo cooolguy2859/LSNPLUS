@@ -98,9 +98,9 @@ public class LsnClientTest implements FabricClientGameTest {
     private static int[] panel(ClientGameTestContext c, String name) {
         return c.computeOnClient(mc -> {
             try {
-                var field = mc.gui.screen().getClass().getDeclaredField("bounds");
+                var field = mc.screen.getClass().getDeclaredField("bounds");
                 field.setAccessible(true);
-                for (var entry : ((java.util.Map<?, ?>) field.get(mc.gui.screen())).entrySet()) {
+                for (var entry : ((java.util.Map<?, ?>) field.get(mc.screen)).entrySet()) {
                     if (!entry.getKey().toString().equals(name)) continue;
                     int[] out = new int[4];
                     String[] parts = {"x", "y", "width", "height"};
@@ -370,30 +370,30 @@ public class LsnClientTest implements FabricClientGameTest {
             }
             check(!setting("enemy.x").equals("default") && !setting("alert.x").equals("default"), "positions are saved");
             c.takeScreenshot("editor");
-            c.runOnClient(mc -> mc.gui.setScreen(null));
+            c.runOnClient(mc -> mc.setScreen(null));
 
             // Control center: every tab opens and every button is on screen.
             c.runOnClient(mc -> mc.player.connection.sendCommand("lsn"));
             c.waitTicks(10);
             for (int tab = 0; tab < 5; tab++) {
                 double[] at = c.computeOnClient(mc -> {
-                    var screen = mc.gui.screen();
+                    var screen = mc.screen;
                     int w = Math.min(440, screen.width - 16);
                     int h = Math.min(232, screen.height - 8);
                     return new double[] {(screen.width - w) / 2 + 48, (screen.height - h) / 2 + 50};
                 });
                 drag(c, at[0], at[1] + tab * 24, 0, 0);
                 check(c.computeOnClient(mc -> {
-                    var screen = mc.gui.screen();
+                    var screen = mc.screen;
                     if (screen == null || !screen.getClass().getSimpleName().equals("LSNPlusScreen")) return false;
                     return screen.children().stream().allMatch(child -> !(child instanceof AbstractWidget widget)
                         || widget.getX() >= 0 && widget.getY() >= 0 && widget.getRight() <= screen.width && widget.getBottom() <= screen.height);
                 }), "control center tab " + tab + " fits the window");
                 String page = c.computeOnClient(mc -> {
                     try {
-                        var field = mc.gui.screen().getClass().getDeclaredField("page");
+                        var field = mc.screen.getClass().getDeclaredField("page");
                         field.setAccessible(true);
-                        return String.valueOf(field.get(mc.gui.screen()));
+                        return String.valueOf(field.get(mc.screen));
                     } catch (ReflectiveOperationException e) {
                         throw new RuntimeException(e);
                     }
@@ -409,7 +409,7 @@ public class LsnClientTest implements FabricClientGameTest {
             int managed = c.computeOnClient(mc -> ((List<?>) call("dev.cannonlines.Keys", "managed", new Class<?>[0])).size());
             check(managed >= 6, "LSN+ and Ping Wheel keys are listed on the Keys tab: " + managed);
             double[] first = c.computeOnClient(mc -> {
-                var screen = mc.gui.screen();
+                var screen = mc.screen;
                 int w = Math.min(440, screen.width - 16);
                 int h = Math.min(232, screen.height - 8);
                 return new double[] {(screen.width - w) / 2 + w - 54, (screen.height - h) / 2 + 49};
@@ -434,12 +434,12 @@ public class LsnClientTest implements FabricClientGameTest {
             check(mendNow != mendWas, "smart mend switches " + mendWas + " -> " + mendNow);
             c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, mendWas));
             c.runOnClient(mc -> call("dev.cannonlines.MendIq", "openSettings",
-                new Class<?>[] {net.minecraft.client.gui.screens.Screen.class}, mc.gui.screen()));
+                new Class<?>[] {net.minecraft.client.gui.screens.Screen.class}, mc.screen));
             c.waitTicks(10);
-            check(c.computeOnClient(mc -> mc.gui.screen() != null && mc.gui.screen().getClass().getName().startsWith("dev.mendinginfo")),
+            check(c.computeOnClient(mc -> mc.screen != null && mc.screen.getClass().getName().startsWith("dev.mendinginfo")),
                 "Mend IQ settings open");
             c.runOnClient(mc -> {
-                mc.gui.setScreen(null);
+                mc.setScreen(null);
                 call("dev.cannonlines.CannonLinesClient", "openAutoReconnectScreen", new Class<?>[0]);
             });
             c.waitTicks(10);
@@ -450,7 +450,7 @@ public class LsnClientTest implements FabricClientGameTest {
                     check(!id.contains("lsnplus") && !id.contains("cannonlines") && !id.contains("pingwheel") && !id.contains("ping-wheel"),
                         "not in Minecraft's Controls list: " + key.getName());
                 }
-                mc.gui.setScreen(null);
+                mc.setScreen(null);
             });
         }
         if (!failures.isEmpty()) throw new AssertionError(failures.size() + " check(s) failed: " + failures);

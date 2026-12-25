@@ -10,7 +10,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import dev.cannonlines.Live;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
-import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 
@@ -60,24 +60,24 @@ final class SharedCommunityClient {
         Live.on("chat", SharedCommunityClient::showChat);
         Live.on("saved", SharedCommunityClient::saved);
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
-            dispatcher.register(ClientCommands.literal("lsnchat")
-                    .then(ClientCommands.literal("history").executes(context -> {
+            dispatcher.register(ClientCommandManager.literal("lsnchat")
+                    .then(ClientCommandManager.literal("history").executes(context -> {
                         lastMessageId = 0;
                         saveLastId();
                         Live.reconnect(); // the service sends recent chat on connecting
                         context.getSource().sendFeedback(Component.literal("Loading recent LSN+ global chat..."));
                         return 1;
                     }))
-                    .then(ClientCommands.literal("reply")
-                            .then(ClientCommands.argument("id", IntegerArgumentType.integer(1))
-                                    .then(ClientCommands.argument("message", StringArgumentType.greedyString())
+                    .then(ClientCommandManager.literal("reply")
+                            .then(ClientCommandManager.argument("id", IntegerArgumentType.integer(1))
+                                    .then(ClientCommandManager.argument("message", StringArgumentType.greedyString())
                                             .executes(context -> {
                                                 sendChat(Minecraft.getInstance(),
                                                         StringArgumentType.getString(context, "message"),
                                                         IntegerArgumentType.getInteger(context, "id"));
                                                 return 1;
                                             }))))
-                    .then(ClientCommands.argument("message", StringArgumentType.greedyString()).executes(context -> {
+                    .then(ClientCommandManager.argument("message", StringArgumentType.greedyString()).executes(context -> {
                         sendChat(Minecraft.getInstance(),
                                 StringArgumentType.getString(context, "message"), 0);
                         return 1;
@@ -103,7 +103,7 @@ final class SharedCommunityClient {
         if (client.player == null) return;
         String clean = message == null ? "" : message.trim();
         if (clean.isEmpty() || clean.length() > 500) {
-            client.player.sendOverlayMessage(Component.literal("Global chat messages must be 1\u2013500 characters."));
+            client.player.displayClientMessage(Component.literal("Global chat messages must be 1\u2013500 characters."), true);
             return;
         }
         JsonObject body = new JsonObject();
@@ -112,7 +112,7 @@ final class SharedCommunityClient {
         body.addProperty("body", clean);
         if (replyTo > 0) body.addProperty("replyTo", replyTo);
         if (!Live.send(body)) {
-            client.player.sendOverlayMessage(Component.literal("LSN+ online service unavailable. Message not sent."));
+            client.player.displayClientMessage(Component.literal("LSN+ online service unavailable. Message not sent."), true);
         }
     }
 
@@ -120,7 +120,7 @@ final class SharedCommunityClient {
         if (client.player == null) return;
         String clean = name == null ? "" : name.trim();
         if (!clean.matches("[A-Za-z0-9_]{1,16}")) {
-            client.player.sendOverlayMessage(Component.literal("Enter a valid Minecraft player name."));
+            client.player.displayClientMessage(Component.literal("Enter a valid Minecraft player name."), true);
             return;
         }
         synchronized (ENEMIES) {
@@ -131,8 +131,8 @@ final class SharedCommunityClient {
         if (Live.isConnected()) {
             upload();
         } else {
-            client.player.sendOverlayMessage(Component.literal(
-                    "Service unavailable. " + clean + " is saved and will be shared later."));
+            client.player.displayClientMessage(Component.literal(
+                    "Service unavailable. " + clean + " is saved and will be shared later."), true);
         }
     }
 
@@ -159,8 +159,8 @@ final class SharedCommunityClient {
         }
         Minecraft client = Minecraft.getInstance();
         if (client.player != null) {
-            client.player.sendOverlayMessage(Component.literal(
-                    (action.equals("add") ? "Shared: added " : "Shared: removed ") + name));
+            client.player.displayClientMessage(Component.literal(
+                    (action.equals("add") ? "Shared: added " : "Shared: removed ") + name), true);
         }
         upload();
     }
@@ -184,8 +184,8 @@ final class SharedCommunityClient {
             lastMessageId = id;
             int replyTo = item.has("replyTo") && !item.get("replyTo").isJsonNull() ? item.get("replyTo").getAsInt() : 0;
             String prefix = replyTo > 0 ? "[LSN Global \u21aa #" + replyTo + "] " : "[LSN Global] ";
-            client.player.sendSystemMessage(Component.literal(
-                    prefix + item.get("player").getAsString() + ": " + item.get("body").getAsString()));
+            client.player.displayClientMessage(Component.literal(
+                    prefix + item.get("player").getAsString() + ": " + item.get("body").getAsString()), false);
         }
         saveLastId();
     }

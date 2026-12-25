@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.phys.AABB;
 
@@ -27,9 +27,9 @@ final class Detection {
         }
         Entity tnt = nearestRaidTnt(client);
         if (tnt != null) rows.add(row("Raid TNT", client.player.distanceTo(tnt), 0xFFFF5555));
-        Entity eye = nearest(client, candidate -> candidate.getType() == EntityTypes.EYE_OF_ENDER);
+        Entity eye = nearest(client, candidate -> candidate.getType() == EntityType.EYE_OF_ENDER);
         if (eye != null) rows.add(row("Eye of Ender", client.player.distanceTo(eye), 0xFFB6F5C8));
-        Entity vex = nearest(client, candidate -> candidate.getType() == EntityTypes.VEX);
+        Entity vex = nearest(client, candidate -> candidate.getType() == EntityType.VEX);
         if (vex != null) rows.add(row("Vex", client.player.distanceTo(vex), 0xFFC9D8FF));
         return rows;
     }
@@ -59,10 +59,10 @@ final class Detection {
 
     /** A text display riding the TNT, or floating close over it. */
     private static boolean hasTextAbove(Minecraft client, Entity tnt) {
-        if (tnt.getPassengers().stream().anyMatch(rider -> rider.getType() == EntityTypes.TEXT_DISPLAY)) return true;
+        if (tnt.getPassengers().stream().anyMatch(rider -> rider.getType() == EntityType.TEXT_DISPLAY)) return true;
         AABB above = tnt.getBoundingBox().inflate(1.5, 5.0, 1.5);
         return !client.level.getEntities(tnt, above,
-            entity -> entity.getType() == EntityTypes.TEXT_DISPLAY && entity.getY() - tnt.getY() >= -1.0).isEmpty();
+            entity -> entity.getType() == EntityType.TEXT_DISPLAY && entity.getY() - tnt.getY() >= -1.0).isEmpty();
     }
 
     private static Hud.Row row(String name, double distance, int color) {
