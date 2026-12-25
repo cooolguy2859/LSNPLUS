@@ -37,7 +37,21 @@ jobs:
         with:
           name: LSNPlus-26.3
           path: build/libs/LSN+-26.3.jar
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test the live service
+        run: |
+          npm install --global wrangler@4.177.0 >/dev/null
+          cd backend/live
+          wrangler d1 execute lsnplus-community --local --persist-to /tmp/live-state --file ../schema.sql >/dev/null
+          wrangler dev --port 8787 --persist-to /tmp/live-state > /tmp/live.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/health && break; sleep 1; done
+          node test.mjs
       - name: Test in a real client
+        env:
+          LSN_TEST_LIVE: ws://127.0.0.1:8787/ws
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb mesa-vulkan-drivers libgl1-mesa-dri >/dev/null
           timeout 900 gradle --no-daemon clientTest

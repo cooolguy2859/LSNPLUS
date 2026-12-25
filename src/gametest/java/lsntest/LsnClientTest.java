@@ -118,18 +118,107 @@ public class LsnClientTest implements FabricClientGameTest {
         });
     }
 
-    private static void setApi(ClientGameTestContext c, String address) {
-        c.runOnClient(mc -> {
-            try {
-                var config = Class.forName("net.lifesteal.lsnplus.client.LSNPlusClient").getDeclaredField("config");
-                config.setAccessible(true);
-                var url = config.get(null).getClass().getDeclaredField("apiBaseUrl");
-                url.setAccessible(true);
-                url.set(config.get(null), address);
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException(e);
+    /** A second player, connected to the same local service. */
+    private static final class Other implements java.net.http.WebSocket.Listener {
+        final List<String> inbox = new java.util.concurrent.CopyOnWriteArrayList<>();
+        private final StringBuilder text = new StringBuilder();
+        java.net.http.WebSocket socket;
+
+        static Other join(String address) {
+            Other other = new Other();
+            other.socket = java.net.http.HttpClient.newHttpClient().newWebSocketBuilder()
+                .buildAsync(java.net.URI.create(address + "?name=OtherPlayer&party=lsnplus-global&server=test"), other).join();
+            return other;
+        }
+
+        void say(ClientGameTestContext c, String json) {
+            socket.sendText(json, true).join();
+            c.waitTicks(30);
+        }
+
+        @Override
+        public java.util.concurrent.CompletionStage<?> onText(java.net.http.WebSocket ws, CharSequence data, boolean last) {
+            text.append(data);
+            if (last) {
+                inbox.add(text.toString());
+                text.setLength(0);
             }
-        });
+            ws.request(1);
+            return null;
+        }
+
+        boolean heard(String... parts) {
+            return inbox.stream().anyMatch(message -> java.util.Arrays.stream(parts).allMatch(message::contains));
+        }
+    }
+
+    private static boolean marked(ClientGameTestContext c, String name) {
+        return c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.Sharing", "isMarked", new Class<?>[] {String.class}, name));
+    }
+
+    private static boolean listed(ClientGameTestContext c, String name) {
+        return c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.EnemyList", "contains", new Class<?>[] {String.class}, name));
+    }
+
+    private void liveService(ClientGameTestContext c, String address) {
+        var cache = FabricLoader.getInstance().getConfigDir().resolve("lsnplus-shared-enemies.json");
+        System.setProperty("lsnplus.server", "test");
+        try {
+            // Down: the change is kept.
+            System.setProperty("lsnplus.live", "ws://127.0.0.1:9/ws");
+            c.waitTicks(20);
+            c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add LaterEnemy"));
+            c.waitTicks(20);
+            String waiting = java.nio.file.Files.readString(cache);
+            check(waiting.contains("\"LaterEnemy\":\"add\""), "an add made during an outage is saved: " + waiting);
+
+            // Back: it is uploaded, and another player receives it without asking.
+            System.setProperty("lsnplus.live", address);
+            Other other = Other.join(address);
+            other.socket.request(1);
+            c.waitTicks(100);
+            check(other.heard("\"t\":\"enemies\"", "LaterEnemy") || other.heard("\"t\":\"hello\"", "LaterEnemy"),
+                "the saved add reaches another player: " + other.inbox);
+            String done = java.nio.file.Files.readString(cache);
+            check(done.contains("\"pending\":{}"), "nothing left waiting: " + done);
+
+            other.say(c, "{\"t\":\"enemy\",\"action\":\"add\",\"name\":\"TheirEnemy\"}");
+            check(listed(c, "TheirEnemy"), "another player's enemy appears here");
+            other.say(c, "{\"t\":\"enemy\",\"action\":\"remove\",\"name\":\"TheirEnemy\"}");
+            check(!listed(c, "TheirEnemy"), "and disappears when they remove it");
+
+            other.say(c, "{\"t\":\"mark\",\"target\":\"Victim\"}");
+            check(marked(c, "Victim"), "another player's mark is shown");
+            other.say(c, "{\"t\":\"mark\",\"target\":\"\"}");
+            check(!marked(c, "Victim"), "and removed when they unmark");
+            other.say(c, "{\"t\":\"chat\",\"body\":\"hello from another player\"}");
+
+            // My ping, placed with the key, reaches them.
+            c.runOnClient(mc -> mc.player.setXRot(70.0F));
+            c.waitTicks(10);
+            c.getInput().pressKey(InputConstants.KEY_1);
+            c.waitTicks(40);
+            check(other.heard("\"t\":\"ping\""), "my ping reaches another player: " + other.inbox);
+            c.runOnClient(mc -> mc.player.setXRot(5.0F));
+
+            // A private party stops hearing the public one.
+            c.runOnClient(mc -> mc.player.connection.sendCommand("cannonparty join private1"));
+            c.waitTicks(30);
+            other.say(c, "{\"t\":\"mark\",\"target\":\"Victim\"}");
+            check(!marked(c, "Victim"), "a private party does not get public marks");
+            c.runOnClient(mc -> mc.player.connection.sendCommand("cannonparty leave"));
+            c.waitTicks(30);
+            check(marked(c, "Victim"), "back with everyone, current marks arrive");
+            other.socket.abort();
+            c.waitTicks(40);
+            check(!marked(c, "Victim"), "marks clear when their owner disconnects");
+        } catch (java.io.IOException e) {
+            throw new RuntimeException(e);
+        } finally {
+            System.setProperty("lsnplus.live", "");
+            System.clearProperty("lsnplus.server");
+            c.waitTicks(10);
+        }
     }
 
     @Override
@@ -138,8 +227,9 @@ public class LsnClientTest implements FabricClientGameTest {
         check(true, "mixin audit");
         check(FabricLoader.getInstance().getModContainer("lsnplus").orElseThrow().getMetadata().getName().equals("LSN+"),
             "mod is named LSN+");
-        // Never touch the real shared enemy list or chat from a test.
-        setApi(c, "");
+        // Never touch the real service from a test: only a local copy, or nothing.
+        System.setProperty("lsnplus.live", "");
+        String local = System.getenv().getOrDefault("LSN_TEST_LIVE", "");
         try (TestSingleplayerContext world = c.worldBuilder().create()) {
             c.waitTicks(60);
             world.getServer().runCommand("gamerule spawn_mobs false");
@@ -254,35 +344,8 @@ public class LsnClientTest implements FabricClientGameTest {
                 check(Math.abs(off) < 2, "line follows a model turned to " + turn[3] + ": " + yaw);
             }
 
-            // Enemy changes made while the service is down are kept, then uploaded when it is back.
-            java.util.List<String> uploads = new java.util.concurrent.CopyOnWriteArrayList<>();
-            var cache = FabricLoader.getInstance().getConfigDir().resolve("lsnplus-shared-enemies.json");
-            try {
-                setApi(c, "http://127.0.0.1:9");
-                c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add LaterEnemy"));
-                c.waitTicks(40);
-                String waiting = java.nio.file.Files.readString(cache);
-                check(waiting.contains("\"LaterEnemy\":\"add\""), "an add made during an outage is saved: " + waiting);
-                var fake = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
-                fake.createContext("/api/v1/enemies", exchange -> {
-                    String sent = new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-                    if (exchange.getRequestMethod().equals("POST")) uploads.add(sent);
-                    byte[] reply = "{\"enemies\":[\"LaterEnemy\"]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-                    exchange.sendResponseHeaders(200, reply.length);
-                    exchange.getResponseBody().write(reply);
-                    exchange.close();
-                });
-                fake.start();
-                setApi(c, "http://127.0.0.1:" + fake.getAddress().getPort());
-                c.waitTicks(700);
-                check(uploads.size() == 1 && uploads.get(0).contains("LaterEnemy"), "the saved add is uploaded once: " + uploads);
-                String done = java.nio.file.Files.readString(cache);
-                check(done.contains("\"pending\":{}") && done.contains("LaterEnemy"), "nothing left waiting: " + done);
-                setApi(c, "");
-                fake.stop(0);
-            } catch (java.io.IOException e) {
-                throw new RuntimeException(e);
-            }
+            check(!local.isEmpty() || System.getenv("CI") == null, "CI provides a local live service");
+            if (!local.isEmpty()) liveService(c, local);
             check(((String) call("dev.cannonlines.Sharing", "status", new Class<?>[0])).startsWith("with everyone"),
                 "everyone is in one party by default");
 

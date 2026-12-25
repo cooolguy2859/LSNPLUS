@@ -36,7 +36,6 @@ public final class LSNPlusClient implements ClientModInitializer {
             }
             CannonLinesModule.tick(client, tickCount);
             PhoneGameModule.tickEnd(client);
-            SharedCommunityClient.tick(client, tickCount);
         });
     }
 
@@ -46,7 +45,7 @@ public final class LSNPlusClient implements ClientModInitializer {
 
     /** Adds or removes a name for everyone. False when no online service is configured. */
     public static boolean changeSharedEnemy(String action, String name) {
-        if (getApiBaseUrl().isBlank()) return false;
+        if (!dev.cannonlines.Live.isConfigured()) return false;
         SharedCommunityClient.updateEnemy(net.minecraft.client.Minecraft.getInstance(), action, name);
         return true;
     }

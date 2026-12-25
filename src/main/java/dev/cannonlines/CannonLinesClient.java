@@ -75,6 +75,8 @@ public final class CannonLinesClient implements ClientModInitializer {
             "key.cannonlines.auto_reconnect_toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_F8, Hud.KEY_CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+        Sharing.register();
+        Live.register(LSNPlusClient::isEnabled);
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Keys::adoptBundled);
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {

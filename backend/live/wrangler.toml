@@ -1,0 +1,16 @@
+name = "lsnplus-live"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+
+[[durable_objects.bindings]]
+name = "HUB"
+class_name = "Hub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Hub"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "lsnplus-community"
+database_id = "32734874-fe53-47fe-ab1a-76f0163b91be"
