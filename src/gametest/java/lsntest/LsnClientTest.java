@@ -422,11 +422,11 @@ public class LsnClientTest implements FabricClientGameTest {
             }
             c.takeScreenshot("menu-keys-bound");
 
-            boolean before = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
-            c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, !before));
-            boolean after = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
-            check(after != before, "smart mend switches " + before + " -> " + after);
-            c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, before));
+            boolean mendWas = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
+            c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, !mendWas));
+            boolean mendNow = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
+            check(mendNow != mendWas, "smart mend switches " + mendWas + " -> " + mendNow);
+            c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, mendWas));
             c.runOnClient(mc -> call("dev.cannonlines.MendIq", "openSettings",
                 new Class<?>[] {net.minecraft.client.gui.screens.Screen.class}, mc.gui.screen()));
             c.waitTicks(10);
