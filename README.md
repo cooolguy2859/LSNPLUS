@@ -24,9 +24,13 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 | S | Soft drop |
 | Space | Hard drop |
 | R | Restart the mini-game |
-| K / J | Smart Mending controls |\n| 1 | Place a CannonLines distance/party ping |\n| J | Mark/unmark the player you're looking at |\n| Right Shift | Open Auto-Reconnect controls |
+| 1 | Place a CannonLines distance/party ping |
+| J | Mark/unmark the player you're looking at |
+| Right Shift | Open Auto-Reconnect controls |
+| F8 | Toggle Auto-Reconnect |
+| Mouse 5 | Ping Wheel ping |
 
-Keybinds can be changed in Minecraft's Controls settings.
+The keys of LSN+ and Ping Wheel are not listed in Minecraft's Controls. Change them in Mod Menu → LSN+ → **Keys** (click a key, then press the new one; Esc clears it). Mend IQ is switched on and off with **Smart mend** on the General page, and its own key is set in **Mend IQ settings**.
 
 ## Commands
 

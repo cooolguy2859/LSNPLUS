@@ -3,6 +3,8 @@ package net.lifesteal.lsnplus.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cannonlines.CannonLinesClient;
 import dev.cannonlines.HubJoin;
+import dev.cannonlines.Keys;
+import dev.cannonlines.MendIq;
 import dev.cannonlines.Sharing;
 import dev.cannonlines.Theme;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -14,6 +16,8 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -30,7 +34,7 @@ public final class LSNPlusScreen extends Screen {
     private static boolean openRequested;
 
     private enum Page {
-        GENERAL("General", Items.COMPASS), HUD("HUD", Items.PAINTING), CANNON("Cannons", Items.FIRE_CHARGE), ONLINE("Online", Items.PAPER);
+        GENERAL("General", Items.COMPASS), HUD("HUD", Items.PAINTING), CANNON("Cannons", Items.FIRE_CHARGE), ONLINE("Online", Items.PAPER), KEYS("Keys", Items.TRIPWIRE_HOOK);
         final String title;
         final Item icon;
         Page(String title, Item icon) {
@@ -40,6 +44,10 @@ public final class LSNPlusScreen extends Screen {
     }
 
     private record Label(String title, String detail, int y) {}
+
+    private static final int KEY_ROW = 22;
+    /** The key waiting for a press on the Keys tab. */
+    private KeyMapping binding;
 
     private final Screen parent;
     private final List<Label> labels = new ArrayList<>();
@@ -89,6 +97,7 @@ public final class LSNPlusScreen extends Screen {
             addRenderableWidget(new Theme.Button(left + 8, tabY, 80, 20, Component.literal(tab.title),
                 new ItemStack(tab.icon), () -> tab == page, () -> {
                     page = tab;
+                    binding = null;
                     notice = "";
                     rebuildWidgets();
                 }));
@@ -102,6 +111,10 @@ public final class LSNPlusScreen extends Screen {
                 toggle("Auto-join Lifesteal", "Leaves the hub for you", HubJoin::isEnabled, HubJoin::setEnabled);
                 toggle("Shared pings", "Send and see pings, marks", Sharing::isEnabled, Sharing::setEnabled);
                 action("Auto-Reconnect", "Status and controls", "Open", CannonLinesClient::openAutoReconnectScreen);
+                if (MendIq.isPresent()) {
+                    toggle("Smart mend", "Mend IQ bottle counts", MendIq::isEnabled, MendIq::setEnabled);
+                    action("Mend IQ settings", "HUD, colors, its key", "Open", () -> MendIq.openSettings(this));
+                }
             }
             case HUD -> {
                 toggle("Enemy list", "Who is online", CannonLinesClient::isEnemyHudEnabled, CannonLinesClient::setEnemyHudEnabled);
@@ -119,7 +132,43 @@ public final class LSNPlusScreen extends Screen {
                 action("Scan", "Record entities near you", "Scan", () -> notice = CannonLinesClient.scanNearby());
             }
             case ONLINE -> { }
+            case KEYS -> {
+                for (KeyMapping key : Keys.managed()) {
+                    Component shown = key == binding ? Component.literal("> ... <")
+                        : key.isUnbound() ? Component.literal("None") : key.getTranslatedKeyMessage();
+                    addRenderableWidget(new Theme.Button(left + shellWidth - 94, rowY, 80, 18, shown, ItemStack.EMPTY,
+                        () -> key == binding, () -> {
+                            binding = key;
+                            notice = "Press a key or mouse button. Esc clears it.";
+                            rebuildWidgets();
+                        }));
+                    rowY += KEY_ROW;
+                }
+            }
         }
+    }
+
+    private void bind(InputConstants.Key pressed) {
+        KeyMapping key = binding;
+        binding = null;
+        Keys.set(key, pressed);
+        String other = Keys.clash(key);
+        notice = other == null ? "" : "Also used by: " + Component.translatable(other).getString();
+        rebuildWidgets();
+    }
+
+    @Override
+    public boolean keyPressed(KeyEvent event) {
+        if (binding == null) return super.keyPressed(event);
+        bind(event.isEscape() ? InputConstants.UNKNOWN : InputConstants.getKey(event));
+        return true;
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean doubled) {
+        if (binding == null) return super.mouseClicked(event, doubled);
+        bind(InputConstants.Type.MOUSE.getOrCreate(event.button()));
+        return true;
     }
 
     private void toggle(String title, String detail, BooleanSupplier get, Consumer<Boolean> set) {
@@ -153,6 +202,15 @@ public final class LSNPlusScreen extends Screen {
             graphics.fill(x + 1, label.y() + 4, x + 3, label.y() + 20, Theme.ACCENT);
             graphics.text(font, label.title(), x + 9, label.y() + 4, Theme.TEXT, true);
             graphics.text(font, label.detail(), x + 9, label.y() + 14, Theme.MUTED, false);
+        }
+        if (page == Page.KEYS) {
+            int y = top + 40;
+            for (KeyMapping key : Keys.managed()) {
+                Theme.round(graphics, x, y - 1, shellWidth - 204, 20, 0xFF151F31);
+                graphics.text(font, font.plainSubstrByWidth(Component.translatable(key.getName()).getString(), shellWidth - 214),
+                    x + 7, y + 5, Theme.TEXT, false);
+                y += KEY_ROW;
+            }
         }
         if (page == Page.ONLINE) {
             String[] help = {"Global chat", "/lsnchat <message>", "/lsnchat history", "",

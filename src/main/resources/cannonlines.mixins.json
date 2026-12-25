@@ -9,7 +9,7 @@
     "GameRendererMixin",
     "TabFooterMixin",
     "LoginFooterMixin",
-    "KeyMappingAccessor"
+    "OptionsAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

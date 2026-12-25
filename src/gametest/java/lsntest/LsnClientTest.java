@@ -375,7 +375,7 @@ public class LsnClientTest implements FabricClientGameTest {
             // Control center: every tab opens and every button is on screen.
             c.runOnClient(mc -> mc.player.connection.sendCommand("lsn"));
             c.waitTicks(10);
-            for (int tab = 0; tab < 4; tab++) {
+            for (int tab = 0; tab < 5; tab++) {
                 double[] at = c.computeOnClient(mc -> {
                     var screen = mc.gui.screen();
                     int w = Math.min(440, screen.width - 16);
@@ -398,9 +398,40 @@ public class LsnClientTest implements FabricClientGameTest {
                         throw new RuntimeException(e);
                     }
                 });
-                check(page.equals(new String[] {"GENERAL", "HUD", "CANNON", "ONLINE"}[tab]), "clicking tab " + tab + " opens " + page);
+                check(page.equals(new String[] {"GENERAL", "HUD", "CANNON", "ONLINE", "KEYS"}[tab]), "clicking tab " + tab + " opens " + page);
                 c.takeScreenshot("menu-" + tab);
             }
+            // Keys are set on the LSN+ screen: click a key, press a new one.
+            int managed = c.computeOnClient(mc -> ((List<?>) call("dev.cannonlines.Keys", "managed", new Class<?>[0])).size());
+            check(managed >= 6, "LSN+ and Ping Wheel keys are listed on the Keys tab: " + managed);
+            double[] first = c.computeOnClient(mc -> {
+                var screen = mc.gui.screen();
+                int w = Math.min(440, screen.width - 16);
+                int h = Math.min(232, screen.height - 8);
+                return new double[] {(screen.width - w) / 2 + w - 54, (screen.height - h) / 2 + 49};
+            });
+            drag(c, first[0], first[1], 0, 0);
+            c.getInput().pressKey(InputConstants.KEY_K);
+            c.waitTicks(10);
+            var keys = FabricLoader.getInstance().getConfigDir().resolve("lsnplus-keys.json");
+            try {
+                String saved = java.nio.file.Files.readString(keys);
+                check(saved.contains("key.keyboard.k"), "a new key is bound and saved: " + saved);
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            c.takeScreenshot("menu-keys-bound");
+
+            boolean before = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
+            c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, !before));
+            boolean after = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
+            check(after != before, "smart mend switches " + before + " -> " + after);
+            c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, before));
+            c.runOnClient(mc -> call("dev.cannonlines.MendIq", "openSettings",
+                new Class<?>[] {net.minecraft.client.gui.screens.Screen.class}, mc.gui.screen()));
+            c.waitTicks(10);
+            check(c.computeOnClient(mc -> mc.gui.screen() != null && mc.gui.screen().getClass().getName().startsWith("dev.mendinginfo")),
+                "Mend IQ settings open");
             c.runOnClient(mc -> {
                 mc.gui.setScreen(null);
                 call("dev.cannonlines.CannonLinesClient", "openAutoReconnectScreen", new Class<?>[0]);
@@ -409,10 +440,9 @@ public class LsnClientTest implements FabricClientGameTest {
             c.takeScreenshot("reconnect");
             c.runOnClient(mc -> {
                 for (var key : mc.options.keyMappings) {
-                    String category = key.getCategory().id().toString();
-                    if (category.startsWith("minecraft:")) continue;
-                    System.out.println("LSNTEST key " + key.getName() + " [" + category + "] -> " + key.getTranslatedKeyMessage().getString());
-                    check(category.equals("lsnplus:main") || category.startsWith("fabric"), key.getName() + " is in the LSN+ section");
+                    String id = key.getName() + " " + key.getCategory().id();
+                    check(!id.contains("lsnplus") && !id.contains("cannonlines") && !id.contains("pingwheel") && !id.contains("ping-wheel"),
+                        "not in Minecraft's Controls list: " + key.getName());
                 }
                 mc.gui.setScreen(null);
             });

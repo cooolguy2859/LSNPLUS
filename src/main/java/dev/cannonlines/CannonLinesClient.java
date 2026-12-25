@@ -77,7 +77,7 @@ public final class CannonLinesClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
         Sharing.register();
         Live.register(LSNPlusClient::isEnabled);
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Keys::adoptBundled);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Keys::takeOver);
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             HudCommands.register(dispatcher, () -> enabled && LSNPlusClient.isEnabled(), on -> { if (LSNPlusClient.isEnabled()) enabled = on; }, DEFAULT_LINE_LENGTH);
