@@ -19,12 +19,12 @@
   },
   "depends": {
     "fabricloader": ">=0.19.5",
-    "minecraft": "26.3",
+    "minecraft": "26.2",
     "java": ">=25",
     "fabric-api": "*"
   },
   "suggests": {
-    "modmenu": ">=21.0.3"
+    "modmenu": ">=20.0.5"
   },
   "mixins": [
     "lsnplus.mixins.json",
@@ -35,7 +35,7 @@
       "file": "META-INF/jars/mend-iq-1.6.0.jar"
     },
     {
-      "file": "META-INF/jars/Ping-Wheel-1.13.1-fabric-26.3.jar"
+      "file": "META-INF/jars/Ping-Wheel-1.13.1-fabric-26.2.jar"
     }
   ]
 }

@@ -53,15 +53,16 @@ def pingWheelDir = layout.buildDirectory.dir("generated/ping-wheel-resources")
 sourceSets.main.resources.srcDir(pingWheelDir)
 
 tasks.register("downloadPingWheel") {
-    def target = layout.buildDirectory.file("generated/ping-wheel-resources/META-INF/jars/Ping-Wheel-1.13.1-fabric-26.3.jar")
+    def target = layout.buildDirectory.file("generated/ping-wheel-resources/META-INF/jars/Ping-Wheel-1.13.1-fabric-26.2.jar")
     outputs.file(target)
     doLast {
         File jarFile = target.get().asFile
         jarFile.parentFile.mkdirs()
-        URL url = new URL("https://github.com/LukenSkyne/Minecraft-Ping-Wheel/releases/download/v1.13.1-fabric-26.3/Ping-Wheel-1.13.1-fabric-26.3.jar")
+        URL url = new URL("https://github.com/LukenSkyne/Minecraft-Ping-Wheel/releases/download/v1.13.1-fabric-26.2/Ping-Wheel-1.13.1-fabric-26.2.jar")
         url.openStream().withCloseable { input -> jarFile.withOutputStream { output -> input.transferTo(output) } }
         String hash = java.security.MessageDigest.getInstance("SHA-256").digest(jarFile.bytes).encodeHex().toString()
-        if (hash != "94e65139a01928a53486f7b0ecaa7141ec4482ff66b720720a33bfe2de66d073") {
+        println("PINGWHEEL_SHA256 " + hash)
+        if (hash != "PINGWHEEL_HASH") {
             throw new GradleException("Ping Wheel dependency checksum mismatch")
         }
     }
