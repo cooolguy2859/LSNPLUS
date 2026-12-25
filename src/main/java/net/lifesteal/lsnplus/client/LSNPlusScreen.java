@@ -6,6 +6,7 @@ import dev.cannonlines.HubJoin;
 import dev.cannonlines.Keys;
 import dev.cannonlines.MendIq;
 import dev.cannonlines.Sharing;
+import dev.cannonlines.Sounds;
 import dev.cannonlines.Theme;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -43,7 +44,12 @@ public final class LSNPlusScreen extends Screen {
         }
     }
 
-    private record Label(String title, String detail, int y) {}
+    private record Label(String title, String detail, ItemStack icon, int y) {}
+
+    private long openedAt;
+    private long lastFrame;
+    /** Where the marker beside the tabs is; it slides to the open tab. */
+    private float marker = -1;
 
     private static final int KEY_ROW = 22;
     /** The key waiting for a press on the Keys tab. */
@@ -85,6 +91,10 @@ public final class LSNPlusScreen extends Screen {
 
     @Override
     protected void init() {
+        if (openedAt == 0) {
+            openedAt = System.nanoTime();
+            Sounds.open();
+        }
         shellWidth = Math.min(440, width - 16);
         shellHeight = Math.min(232, height - 8);
         left = (width - shellWidth) / 2;
@@ -94,7 +104,7 @@ public final class LSNPlusScreen extends Screen {
 
         int tabY = top + 40;
         for (Page tab : Page.values()) {
-            addRenderableWidget(new Theme.Button(left + 8, tabY, 80, 20, Component.literal(tab.title),
+            addRenderableWidget(new Theme.Tab(left + 8, tabY, 80, 20, Component.literal(tab.title),
                 new ItemStack(tab.icon), () -> tab == page, () -> {
                     page = tab;
                     binding = null;
@@ -107,29 +117,31 @@ public final class LSNPlusScreen extends Screen {
 
         switch (page) {
             case GENERAL -> {
-                toggle("LSN+", "Master switch", LSNPlusClient::isEnabled, LSNPlusClient::setEnabled);
-                toggle("Auto-join Lifesteal", "Leaves the hub for you", HubJoin::isEnabled, HubJoin::setEnabled);
-                toggle("Shared pings", "Send and see pings, marks", Sharing::isEnabled, Sharing::setEnabled);
-                action("Auto-Reconnect", "Status and controls", "Open", CannonLinesClient::openAutoReconnectScreen);
+                toggle(Items.NETHER_STAR, "LSN+", "Master switch", LSNPlusClient::isEnabled, LSNPlusClient::setEnabled);
+                toggle(Items.RED_BED, "Auto-join Lifesteal", "Leaves the hub for you", HubJoin::isEnabled, HubJoin::setEnabled);
+                toggle(Items.ENDER_PEARL, "Shared pings", "Send and see pings, marks", Sharing::isEnabled, Sharing::setEnabled);
+                action(Items.CLOCK, "Auto-Reconnect", "Status and controls", "Open", CannonLinesClient::openAutoReconnectScreen);
                 if (MendIq.isPresent()) {
-                    toggle("Smart mend", "Mend IQ bottle counts", MendIq::isEnabled, MendIq::setEnabled);
-                    action("Mend IQ settings", "HUD, colors, its key", "Open", () -> MendIq.openSettings(this));
+                    toggle(Items.EXPERIENCE_BOTTLE, "Smart mend", "Mend IQ bottle counts", MendIq::isEnabled, MendIq::setEnabled);
+                    action(Items.ANVIL, "Mend IQ settings", "HUD, colors, its key", "Open", () -> MendIq.openSettings(this));
                 }
             }
             case HUD -> {
-                toggle("Enemy list", "Who is online", CannonLinesClient::isEnemyHudEnabled, CannonLinesClient::setEnemyHudEnabled);
-                toggle("Alerts", "Cannon, TNT, eye, vex", CannonLinesClient::isAlertsHudEnabled, CannonLinesClient::setAlertsHudEnabled);
-                action("Layout", "Move and resize panels", "Edit", CannonLinesClient::openHudEditor);
+                toggle(Items.PLAYER_HEAD, "Enemy list", "Who is online", CannonLinesClient::isEnemyHudEnabled, CannonLinesClient::setEnemyHudEnabled);
+                toggle(Items.BELL, "Alerts", "Cannon, TNT, eye, vex", CannonLinesClient::isAlertsHudEnabled, CannonLinesClient::setAlertsHudEnabled);
+                action(Items.ITEM_FRAME, "Layout", "Move and resize panels", "Edit", CannonLinesClient::openHudEditor);
+                toggle(Items.NOTE_BLOCK, "Menu sounds", "Clicks and switches", Sounds::menuOn, Sounds::setMenuOn);
+                toggle(Items.JUKEBOX, "Alert sounds", "Bell for a new alert", Sounds::alertsOn, Sounds::setAlertsOn);
             }
             case CANNON -> {
-                toggle("CannonLines", "All cannon visuals", CannonLinesClient::isLinesEnabled, CannonLinesClient::setLinesEnabled);
-                toggle("Lines", "Hitboxes and trails", CannonLinesModule::isTrailsEnabled, CannonLinesModule::setTrailsEnabled);
-                toggle("Hit-block guide", "Dot on the aimed block", CannonLinesModule::isHitBlockEnabled, CannonLinesModule::setHitBlockEnabled);
-                action("Turn line", "Now " + CannonLinesClient.lineTurn() + "\u00b0 extra", "+45\u00b0", () -> {
+                toggle(Items.TNT, "CannonLines", "All cannon visuals", CannonLinesClient::isLinesEnabled, CannonLinesClient::setLinesEnabled);
+                toggle(Items.STRING, "Lines", "Hitboxes and trails", CannonLinesModule::isTrailsEnabled, CannonLinesModule::setTrailsEnabled);
+                toggle(Items.TARGET, "Hit-block guide", "Dot on the aimed block", CannonLinesModule::isHitBlockEnabled, CannonLinesModule::setHitBlockEnabled);
+                action(Items.COMPASS, "Turn line", "Now " + CannonLinesClient.lineTurn() + "\u00b0 extra", "+45\u00b0", () -> {
                     CannonLinesClient.turnLine();
                     rebuildWidgets();
                 });
-                action("Scan", "Record entities near you", "Scan", () -> notice = CannonLinesClient.scanNearby());
+                action(Items.SPYGLASS, "Scan", "Record entities near you", "Scan", () -> notice = CannonLinesClient.scanNearby());
             }
             case ONLINE -> { }
             case KEYS -> {
@@ -153,6 +165,8 @@ public final class LSNPlusScreen extends Screen {
         binding = null;
         Keys.set(key, pressed);
         String other = Keys.clash(key);
+        if (other == null) Sounds.bound();
+        else Sounds.clash();
         notice = other == null ? "" : "Also used by: " + Component.translatable(other).getString();
         rebuildWidgets();
     }
@@ -171,14 +185,14 @@ public final class LSNPlusScreen extends Screen {
         return true;
     }
 
-    private void toggle(String title, String detail, BooleanSupplier get, Consumer<Boolean> set) {
-        labels.add(new Label(title, detail, rowY));
+    private void toggle(Item icon, String title, String detail, BooleanSupplier get, Consumer<Boolean> set) {
+        labels.add(new Label(title, detail, new ItemStack(icon), rowY));
         addRenderableWidget(new Theme.Switch(left + shellWidth - 54, rowY + 3, title, get, () -> set.accept(!get.getAsBoolean())));
         rowY += ROW;
     }
 
-    private void action(String title, String detail, String button, Runnable run) {
-        labels.add(new Label(title, detail, rowY));
+    private void action(Item icon, String title, String detail, String button, Runnable run) {
+        labels.add(new Label(title, detail, new ItemStack(icon), rowY));
         addRenderableWidget(new Theme.Button(left + shellWidth - 74, rowY + 2, 60, 20, button, run));
         rowY += ROW;
     }
@@ -186,9 +200,14 @@ public final class LSNPlusScreen extends Screen {
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta) {
         Theme.backdrop(graphics, width, height);
+        float opened = Theme.opening(openedAt);
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(0, (1 - opened) * 14);
+        Theme.glow(graphics, left, top, shellWidth, shellHeight);
         Theme.panel(graphics, left, top, shellWidth, shellHeight, Theme.ACCENT, 0xF4);
         graphics.text(font, "LSN+", left + 10, top + 14, Theme.TEXT, true);
-        graphics.text(font, "Control Center", left + 40, top + 14, Theme.MUTED, false);
+        Theme.shimmer(graphics, left, top, shellWidth);
+        graphics.text(font, "Control Center  \u203a  " + page.title, left + 40, top + 14, Theme.MUTED, false);
         String version = FabricLoader.getInstance().getModContainer("lsnplus")
             .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse("?");
         Theme.pill(graphics, font, "v" + version, left + shellWidth - 8, top + 12, Theme.ACCENT);
@@ -199,9 +218,10 @@ public final class LSNPlusScreen extends Screen {
         for (Label label : labels) {
             boolean hot = mouseX >= x && mouseX < left + shellWidth - 8 && mouseY >= label.y() && mouseY < label.y() + 24;
             Theme.round(graphics, x, label.y(), shellWidth - 106, 24, hot ? 0xFF1E2B43 : 0xFF151F31);
-            graphics.fill(x + 1, label.y() + 4, x + 3, label.y() + 20, Theme.ACCENT);
-            graphics.text(font, label.title(), x + 9, label.y() + 4, Theme.TEXT, true);
-            graphics.text(font, label.detail(), x + 9, label.y() + 14, Theme.MUTED, false);
+            graphics.fill(x + 1, label.y() + 4, x + 3, label.y() + 20, hot ? Theme.ACCENT_2 : Theme.ACCENT);
+            graphics.item(label.icon(), x + 7, label.y() + 4);
+            graphics.text(font, label.title(), x + 28, label.y() + 4, Theme.TEXT, true);
+            graphics.text(font, label.detail(), x + 28, label.y() + 14, Theme.MUTED, false);
         }
         if (page == Page.KEYS) {
             int y = top + 40;
@@ -221,10 +241,16 @@ public final class LSNPlusScreen extends Screen {
             graphics.text(font, font.plainSubstrByWidth(notice, shellWidth - 108), x, top + shellHeight - 18, Theme.ACCENT, false);
         }
         super.extractRenderState(graphics, mouseX, mouseY, delta);
+        float target = top + 40 + page.ordinal() * 24;
+        marker = marker < 0 ? target : Theme.approach(marker, target, lastFrame);
+        lastFrame = System.nanoTime();
+        graphics.fill(left + 4, Math.round(marker) + 3, left + 6, Math.round(marker) + 17, Theme.ACCENT);
+        graphics.pose().popMatrix();
     }
 
     @Override
     public void onClose() {
+        Sounds.close();
         minecraft.gui.setScreen(parent);
     }
 
