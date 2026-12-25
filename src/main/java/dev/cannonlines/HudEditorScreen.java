@@ -69,7 +69,7 @@ final class HudEditorScreen extends Screen {
             Hud.Bounds b = Hud.draw(panel, graphics, minecraft);
             bounds.put(panel, b);
             if (panel == selected) {
-                graphics.outline(b.x() - 1, b.y() - 1, b.width() + 2, b.height() + 2, 0xFF70E0C0);
+                graphics.renderOutline(b.x() - 1, b.y() - 1, b.width() + 2, b.height() + 2, 0xFF70E0C0);
                 drawResizeHandles(graphics, b);
             }
         }

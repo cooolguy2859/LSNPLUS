@@ -104,8 +104,8 @@ final class CannonFinder {
         if (state == null) return display.getYRot();
         Transformation transformation = state.transformation().get(1.0F);
         Vector3f front = new Vector3f(0.0F, 0.0F, 1.0F)
-            .rotate(transformation.rightRotation())
-            .rotate(transformation.leftRotation());
+            .rotate(transformation.getRightRotation())
+            .rotate(transformation.getLeftRotation());
         // Also true for NaN, which an untouched transformation can produce.
         if (!(Math.hypot(front.x, front.z) >= 0.1)) return display.getYRot();
         return display.getYRot() - (float) Math.toDegrees(Math.atan2(front.x, front.z));
