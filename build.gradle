@@ -126,6 +126,7 @@ def gametestJar = tasks.register("gametestJar", net.fabricmc.loom.task.RemapJarT
 }
 tasks.register("clientTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
     jvmArgs.add("-Dfabric.client.gametest")
+    jvmArgs.add("-Dfabric.client.gametest.disableNetworkSynchronizer=true")
     useXVFB = true
     mods.from(gametestJar)
 }

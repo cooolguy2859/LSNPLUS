@@ -76,11 +76,3 @@ jobs:
         with:
           name: LSNPlus-screenshots-1.21.11
           path: '**/screenshots/*.png'
-      - name: Probe (temporary)
-        if: always()
-        run: |
-          CP=$(find "$HOME/.gradle/caches/fabric-loom" .gradle -name '*.jar' ! -name '*sources*' | grep -i minecraft | grep -v intermediary | tr '\n' ':')
-          echo "PROBEJARS $CP"
-          for c in net.minecraft.client.renderer.GameRenderer net.minecraft.client.Camera net.minecraft.client.renderer.state.CameraRenderState net.minecraft.client.gui.GuiGraphics net.minecraft.client.gui.components.PlayerFaceRenderer net.minecraft.client.renderer.fog.FogRenderer; do
-            javap -p -cp "$CP" $c | sed 's/^/PROBE /' || true
-          done
