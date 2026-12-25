@@ -38,8 +38,14 @@ final class HudEditorScreen extends Screen {
         super(Component.literal("HUD Editor"));
     }
 
+    private long openedAt;
+
     @Override
     protected void init() {
+        if (openedAt == 0) {
+            openedAt = System.nanoTime();
+            Sounds.open();
+        }
         int center = width / 2;
         int row = height / 2;
         addRenderableWidget(new Theme.Button(center - 102, row, 100, 20, "- Smaller", () -> selected.setScale(selected.scale() - 10)));
@@ -53,6 +59,7 @@ final class HudEditorScreen extends Screen {
         Theme.backdrop(graphics, width, height);
         for (int x = width / 2 % 20; x < width; x += 20) graphics.fill(x, 0, x + 1, height, 0x14FFFFFF);
         for (int y = height / 2 % 20; y < height; y += 20) graphics.fill(0, y, width, y + 1, 0x14FFFFFF);
+        Theme.glow(graphics, width / 2 - 170, height / 2 - 46, 340, 98);
         Theme.panel(graphics, width / 2 - 170, height / 2 - 46, 340, 98, Theme.ACCENT, 0xF4);
         graphics.centeredText(font, "HUD EDITOR", width / 2, height / 2 - 38, Theme.TEXT);
         graphics.centeredText(font, "Drag to move  \u2022  drag edges to resize  \u2022  scroll to scale", width / 2, height / 2 - 26, Theme.MUTED);
@@ -195,6 +202,12 @@ final class HudEditorScreen extends Screen {
         selected = panel;
         panel.setScale(panel.scale() + (scrollY > 0 ? 10 : -10));
         return true;
+    }
+
+    @Override
+    public void onClose() {
+        Sounds.close();
+        super.onClose();
     }
 
     @Override

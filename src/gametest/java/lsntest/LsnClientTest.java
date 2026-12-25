@@ -401,6 +401,10 @@ public class LsnClientTest implements FabricClientGameTest {
                 check(page.equals(new String[] {"GENERAL", "HUD", "CANNON", "ONLINE", "KEYS"}[tab]), "clicking tab " + tab + " opens " + page);
                 c.takeScreenshot("menu-" + tab);
             }
+            for (String sound : new String[] {"tab", "alert", "open"}) {
+                check(c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.Sounds", "played", new Class<?>[] {String.class}, sound)),
+                    "sound played: " + sound);
+            }
             // Keys are set on the LSN+ screen: click a key, press a new one.
             int managed = c.computeOnClient(mc -> ((List<?>) call("dev.cannonlines.Keys", "managed", new Class<?>[0])).size());
             check(managed >= 6, "LSN+ and Ping Wheel keys are listed on the Keys tab: " + managed);
@@ -421,6 +425,8 @@ public class LsnClientTest implements FabricClientGameTest {
                 throw new RuntimeException(e);
             }
             c.takeScreenshot("menu-keys-bound");
+            check(c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.Sounds", "played", new Class<?>[] {String.class}, "bound")
+                || (Boolean) call("dev.cannonlines.Sounds", "played", new Class<?>[] {String.class}, "clash")), "binding a key makes a sound");
 
             boolean mendWas = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
             c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, !mendWas));
