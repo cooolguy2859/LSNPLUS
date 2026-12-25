@@ -62,8 +62,7 @@ tasks.register("downloadPingWheel") {
         URL url = new URL("https://github.com/LukenSkyne/Minecraft-Ping-Wheel/releases/download/v1.13.1-fabric-1.21.11/Ping-Wheel-1.13.1-fabric-1.21.11.jar")
         url.openStream().withCloseable { input -> jarFile.withOutputStream { output -> input.transferTo(output) } }
         String hash = java.security.MessageDigest.getInstance("SHA-256").digest(jarFile.bytes).encodeHex().toString()
-        println("PINGWHEEL_SHA256 " + hash)
-        if (hash != "PINGWHEEL_HASH") {
+        if (hash != "609bf11dd07444b28e69587fde0305d92c8f5feac1d6870ccce707b79f56e105") {
             throw new GradleException("Ping Wheel dependency checksum mismatch")
         }
     }
