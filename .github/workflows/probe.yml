@@ -1,0 +1,23 @@
+name: Probe versions
+on:
+  push:
+    branches: [claude/probe-versions]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Look up versions
+        run: |
+          m=https://maven.fabricmc.net/net/fabricmc
+          for v in 26.2 1.21.11; do
+            echo "PROBE fabric-api $v: $(curl -s $m/fabric-api/fabric-api/maven-metadata.xml | grep -o "<version>[^<]*+$v</version>" | sed 's/<[^>]*>//g' | sort -V | tail -3 | tr '\n' ' ')"
+            echo "PROBE modmenu/pingwheel/mendiq $v"
+            gh api repos/LukenSkyne/Minecraft-Ping-Wheel/releases --paginate -q ".[].assets[].browser_download_url" | grep -- "fabric-$v\.jar" | head -3 | sed 's/^/PROBE pw /'
+            curl -s "https://api.modrinth.com/v2/project/modmenu/version?game_versions=%5B%22$v%22%5D&loaders=%5B%22fabric%22%5D" | jq -r '.[0].version_number' | sed "s/^/PROBE modmenu $v /"
+          done
+          gh api repos/disprovengit/mend-iq/contents/downloads -q '.[].name' | sed 's/^/PROBE mend /'
+          echo "PROBE loom: $(curl -s $m/fabric-loom/maven-metadata.xml | grep -o '<version>1\.\(1[4-9]\|2[0-9]\)[^<]*</version>' | sed 's/<[^>]*>//g' | tail -8 | tr '\n' ' ')"
+        env:
+          GH_TOKEN: ${{ github.token }}
