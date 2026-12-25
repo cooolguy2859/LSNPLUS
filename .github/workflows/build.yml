@@ -49,6 +49,21 @@ jobs:
           wrangler dev --port 8787 --persist-to /tmp/live-state > /tmp/live.log 2>&1 &
           for i in $(seq 1 30); do curl -sf http://127.0.0.1:8787/health && break; sleep 1; done
           node test.mjs
+      # Read-only, and prints no names or chat: these logs are public.
+      - name: Check the deployed live service
+        continue-on-error: true
+        run: |
+          curl -sf https://lsnplus-live.firewolfjm10.workers.dev/health
+          echo
+          timeout 30 node -e '
+            const socket = new WebSocket("wss://lsnplus-live.firewolfjm10.workers.dev/ws?name=BuildCheck&party=buildcheck&server=ci");
+            socket.onmessage = event => {
+              const hello = JSON.parse(event.data);
+              console.log("LIVECHECK " + hello.t + ", " + hello.enemies.length + " shared enemies");
+              process.exit(0);
+            };
+            socket.onerror = () => { console.log("LIVECHECK could not connect"); process.exit(1); };
+          '
       - name: Test in a real client
         env:
           LSN_TEST_LIVE: ws://127.0.0.1:8787/ws

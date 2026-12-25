@@ -24,8 +24,8 @@ export class Hub extends DurableObject {
 
     const after = Math.max(0, Number(url.searchParams.get("after")) || 0);
     const chat = await this.env.DB.prepare(
-      `SELECT id, player_name AS player, body, reply_to AS replyTo FROM
-         (SELECT * FROM chat_messages WHERE id > ? ORDER BY id DESC LIMIT 30) ORDER BY id ASC`
+      "SELECT id, player_name AS player, body, reply_to AS replyTo FROM " +
+      "(SELECT * FROM chat_messages WHERE id > ? ORDER BY id DESC LIMIT 30) ORDER BY id ASC "
     ).bind(after).all();
     send(server, { t: "hello", enemies: await this.enemies(), chat: chat.results });
     this.sendMarks(server, room);
@@ -73,8 +73,8 @@ export class Hub extends DurableObject {
     if (!NAME.test(name || "") || !["add", "remove"].includes(action)) return;
     const statement = action === "add"
       ? this.env.DB.prepare(
-          `INSERT INTO enemies (player_name, updated_by, updated_at) VALUES (?, ?, ?)
-           ON CONFLICT(player_name) DO UPDATE SET updated_by = excluded.updated_by, updated_at = excluded.updated_at`
+          "INSERT INTO enemies (player_name, updated_by, updated_at) VALUES (?, ?, ?) " +
+      "ON CONFLICT(player_name) DO UPDATE SET updated_by = excluded.updated_by, updated_at = excluded.updated_at "
         ).bind(name, me.name, Math.floor(Date.now() / 1000))
       : this.env.DB.prepare("DELETE FROM enemies WHERE player_name = ? COLLATE NOCASE").bind(name);
     const result = await statement.run();
@@ -90,8 +90,8 @@ export class Hub extends DurableObject {
     if (!body || body.length > 500) return;
     const replyTo = Number.isInteger(message.replyTo) && message.replyTo > 0 ? message.replyTo : null;
     const row = await this.env.DB.prepare(
-      `INSERT INTO chat_messages (player_uuid, player_name, body, reply_to, created_at)
-       VALUES (?, ?, ?, ?, ?) RETURNING id`
+      "INSERT INTO chat_messages (player_uuid, player_name, body, reply_to, created_at) " +
+      "VALUES (?, ?, ?, ?, ?) RETURNING id "
     ).bind(String(message.uuid || "unknown").slice(0, 64), me.name, body, replyTo, Math.floor(Date.now() / 1000)).first();
     const text = JSON.stringify({ t: "chat", chat: [{ id: row.id, player: me.name, body, replyTo }] });
     for (const socket of this.ctx.getWebSockets()) sendText(socket, text);
@@ -126,7 +126,7 @@ export class Hub extends DurableObject {
 
 function roomOf(party, server) {
   server = String(server || "").slice(0, 128);
-  return PARTY.test(party || "") && server ? `${party.toLowerCase()}:${server}` : "";
+  return PARTY.test(party || "") && server ? party.toLowerCase() + ":" + server : "";
 }
 
 function send(socket, message) { sendText(socket, JSON.stringify(message)); }
