@@ -6,10 +6,11 @@ import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallba
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandManager;
 import dev.cannonlines.CannonLinesClient;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.network.chat.Component;
 
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
 import java.util.Set;
 
 /** LSN+ CannonLines client features. */
@@ -82,71 +83,17 @@ final class CannonLinesModule {
     static void tick(Minecraft client, int currentTick) {
         tick = currentTick;
         if (!LSNPlusClient.isEnabled()) return;
-        if (client.player == null || getLevel(client) == null) {
-            return;
-        }
+        if (client.player == null || client.level == null) return;
 
         dev.cannonlines.CannonLinesClient.tickCannons(client, trailsEnabled && CannonLinesClient.isLinesEnabled());
         if (hitBlockEnabled && currentTick % 2 == 0) markTargetBlock(client);
     }
 
     private static void markTargetBlock(Minecraft client) {
-        Object hit = invoke(client.player, new String[]{"pick", "raycast"}, 128.0, 1.0F, false);
-        Object pos = invoke(hit, "getBlockPos");
-        if (pos == null) return;
-        double x = number(pos, "getX") + 0.5;
-        double y = number(pos, "getY") + 0.5;
-        double z = number(pos, "getZ") + 0.5;
-        if (tick % 4 == 0) {
-            spawnParticle(getLevel(client), "END_ROD", x, y, z, 0, 0.01, 0);
+        // Direct calls: the game's names are different in the released client, so looking them up by name fails.
+        if (tick % 4 == 0 && client.player.pick(128.0, 1.0F, false) instanceof BlockHitResult hit) {
+            BlockPos pos = hit.getBlockPos();
+            client.level.addParticle(ParticleTypes.END_ROD, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 0, 0.01, 0);
         }
     }
-
-    private static Object getLevel(Minecraft c) {
-        Object l=readField(c,"level"); return l==null?readField(c,"world"):l;
-    }
-    private static void send(Minecraft c,String m) {
-        if(c.player!=null)c.player.displayClientMessage(Component.literal(m), false);
-    }
-    private static double distance(Object p,double x,double y,double z) {
-        double dx=number(p,"getX")-x,dy=number(p,"getY")-y,dz=number(p,"getZ")-z;
-        return Math.sqrt(dx*dx+dy*dy+dz*dz);
-    }
-    private static Iterable<?> iterable(Object t,String...n) {
-        Object r=invoke(t,n); return r instanceof Iterable<?> i?i:null;
-    }
-    private static double number(Object t,String...n) {
-        Object r=invoke(t,n); return r instanceof Number x?x.doubleValue():0;
-    }
-    private static boolean bool(Object t,String...n) {
-        Object r=invoke(t,n); return r instanceof Boolean b&&b;
-    }
-    private static Object readField(Object t,String n) {
-        if(t==null)return null;
-        for(Class<?> c=t.getClass();c!=null;c=c.getSuperclass())try {
-            Field f=c.getDeclaredField(n);f.setAccessible(true);return f.get(t);
-        } catch(ReflectiveOperationException ignored) { }
-        return null;
-    }
-    private static Object invoke(Object t,String n,Object...a) { return invoke(t,new String[]{n},a); }
-    private static Object invoke(Object t,String[]ns,Object...a) {
-        if(t==null)return null;
-        for(String n:ns)for(Method m:t.getClass().getMethods())if(m.getName().equals(n)&&m.getParameterCount()==a.length)try {
-            return m.invoke(t,a);
-        } catch(ReflectiveOperationException|IllegalArgumentException ignored) { }
-        return null;
-    }
-    private static void spawnParticle(Object level,String name,double x,double y,double z,double dx,double dy,double dz) {
-        Object particle=particleType(name);if(particle==null||level==null)return;
-        for(Method m:level.getClass().getMethods())if(m.getName().equals("addParticle")&&m.getParameterCount()==7)try {
-            m.invoke(level,particle,x,y,z,dx,dy,dz);return;
-        } catch(ReflectiveOperationException|IllegalArgumentException ignored) { }
-    }
-    private static Object particleType(String n) {
-        for(String c:new String[]{"net.minecraft.core.particles.ParticleTypes","net.minecraft.particle.ParticleTypes"})try {
-            return Class.forName(c).getField(n).get(null);
-        } catch(ReflectiveOperationException ignored) { }
-        return null;
-    }
-    private record Vec(double x,double y,double z) { }
 }
