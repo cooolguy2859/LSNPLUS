@@ -118,7 +118,7 @@ public final class LSNPlusScreen extends Screen {
         switch (page) {
             case GENERAL -> {
                 toggle(Items.NETHER_STAR, "LSN+", "Master switch", LSNPlusClient::isEnabled, LSNPlusClient::setEnabled);
-                toggle(Items.RED_BED, "Auto-join Lifesteal", "Leaves the hub for you", HubJoin::isEnabled, HubJoin::setEnabled);
+                toggle(Items.OAK_DOOR, "Auto-join Lifesteal", "Leaves the hub for you", HubJoin::isEnabled, HubJoin::setEnabled);
                 toggle(Items.ENDER_PEARL, "Shared pings", "Send and see pings, marks", Sharing::isEnabled, Sharing::setEnabled);
                 action(Items.CLOCK, "Auto-Reconnect", "Status and controls", "Open", CannonLinesClient::openAutoReconnectScreen);
                 if (MendIq.isPresent()) {
