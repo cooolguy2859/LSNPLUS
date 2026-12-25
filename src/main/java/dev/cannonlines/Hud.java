@@ -3,8 +3,10 @@ package dev.cannonlines;
 import net.lifesteal.lsnplus.client.LSNPlusClient;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -85,11 +87,16 @@ final class Hud {
 
     private static Supplier<List<Row>> extraAlerts = List::of;
     private static boolean openEditor;
+    private static BooleanSupplier detection = () -> false;
+    /** When each kind of alert was last on screen, so that the bell only rings for a new one. */
+    private static final Map<String, Long> SEEN = new HashMap<>();
+    private static int ticks;
 
     private Hud() {}
 
     static void register(BooleanSupplier detectionAllowed, Supplier<List<Row>> extra) {
         extraAlerts = extra;
+        detection = detectionAllowed;
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cannonlines", "enemy_hud"), (graphics, delta) -> {
             Minecraft client = Minecraft.getInstance();
             if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ENEMY.on() || client.player == null || EnemyList.all().isEmpty()) return;
@@ -116,7 +123,21 @@ final class Hud {
     /** Commands run while chat is open, so the editor opens on a later tick. */
     static void openEditorSoon() { openEditor = true; }
 
+    private static void ring(Minecraft client) {
+        ticks++;
+        if (!LSNPlusClient.isEnabled() || !Panel.ALERTS.on() || client.player == null || client.level == null) return;
+        boolean fresh = false;
+        for (Row row : alertRows(client, detection)) {
+            // "Cannon x2 \u2022 6 blocks" and "Cannon \u2022 9 blocks" are the same kind.
+            String kind = row.text().split(" \u2022 ")[0].replaceAll(" x\\d+$", "").replaceAll(" \u00d7\\d+$", "");
+            Long last = SEEN.put(kind, (long) ticks);
+            fresh |= last == null || ticks - last > 200;
+        }
+        if (fresh) Sounds.alert();
+    }
+
     static void tick(Minecraft client) {
+        ring(client);
         if (openEditor && client.gui.screen() == null) {
             openEditor = false;
             client.gui.setScreen(new HudEditorScreen());
