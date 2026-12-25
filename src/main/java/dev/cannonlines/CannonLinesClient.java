@@ -113,6 +113,23 @@ public final class CannonLinesClient implements ClientModInitializer {
                 return Command.SINGLE_SUCCESS;
             })));
 
+            dispatcher.register(ClientCommands.literal("cannonparty")
+                .then(ClientCommands.literal("join")
+                    .then(ClientCommands.argument("code", StringArgumentType.word()).executes(context -> {
+                        boolean ok = Sharing.join(StringArgumentType.getString(context, "code"));
+                        context.getSource().sendFeedback(Component.literal(ok ? "Pings and marks are now " + Sharing.status() + "."
+                            : "Party code must be 3-24 letters, numbers, _ or -."));
+                        return Command.SINGLE_SUCCESS;
+                    })))
+                .then(ClientCommands.literal("leave").executes(context -> {
+                    Sharing.join(null);
+                    context.getSource().sendFeedback(Component.literal("Pings and marks are now " + Sharing.status() + "."));
+                    return Command.SINGLE_SUCCESS;
+                }))
+                .then(ClientCommands.literal("status").executes(context -> {
+                    context.getSource().sendFeedback(Component.literal("Pings and marks are " + Sharing.status() + "."));
+                    return Command.SINGLE_SUCCESS;
+                })));
         });
     }
 

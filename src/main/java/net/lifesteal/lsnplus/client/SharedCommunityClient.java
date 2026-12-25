@@ -23,7 +23,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -37,7 +39,17 @@ final class SharedCommunityClient {
     private static final AtomicBoolean CHAT_POLLING = new AtomicBoolean();
     private static final AtomicBoolean ENEMY_POLLING = new AtomicBoolean();
     private static final Set<String> ENEMIES = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+    /** A copy of the shared list and the changes not uploaded yet, so neither is lost on restart. */
+    private static final Path CACHE_FILE = net.fabricmc.loader.api.FabricLoader.getInstance()
+            .getConfigDir().resolve("lsnplus-shared-enemies.json");
+    /** Name to "add" or "remove"; only the latest change to a name matters. Guarded by ENEMIES. */
+    private static final Map<String, String> PENDING = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private static final AtomicBoolean UPLOADING = new AtomicBoolean();
     private static long lastMessageId = loadLastId();
+
+    static {
+        loadCache();
+    }
     private static boolean commandsRegistered;
 
     private SharedCommunityClient() { }
@@ -87,8 +99,12 @@ final class SharedCommunityClient {
 
     static void tick(Minecraft client, int tick) {
         if (client.player == null || LSNPlusClient.getApiBaseUrl().isBlank()) return;
-        if (tick % 40 == 0) pollChat(client);
-        if (tick % 200 == 0) pollEnemies(client);
+        // Kept slow on purpose: every request counts against the service's daily limit.
+        if (tick % 200 == 0) pollChat(client);
+        if (tick % 600 == 0) {
+            upload(client);
+            pollEnemies(client);
+        }
     }
 
     private static String baseUrl() {
@@ -120,7 +136,7 @@ final class SharedCommunityClient {
         body.addProperty("body", clean);
         if (replyTo > 0) body.addProperty("replyTo", replyTo);
 
-        post(client, "/api/v1/chat", body, "Global message sent.", true);
+        post(client, "/api/v1/chat", body, "Global message sent.");
     }
 
     static void updateEnemy(Minecraft client, String action, String name) {
@@ -135,13 +151,101 @@ final class SharedCommunityClient {
                     "Shared enemies are not configured. Add the Worker URL to config/lsnplus.json."));
             return;
         }
+        synchronized (ENEMIES) {
+            PENDING.put(clean, action);
+            applyPending();
+            saveCache();
+        }
+        client.player.sendOverlayMessage(Component.literal(action.equals("add")
+                ? "Adding " + clean + " to the shared enemy list..."
+                : "Removing " + clean + " from the shared enemy list..."));
+        upload(client);
+    }
+
+    /** Sends the oldest waiting change, then the next. A failure leaves it for a later try. */
+    private static void upload(Minecraft client) {
+        if (client.player == null || baseUrl().isBlank()) return;
+        String name;
+        String action;
+        synchronized (ENEMIES) {
+            if (PENDING.isEmpty() || !UPLOADING.compareAndSet(false, true)) return;
+            Map.Entry<String, String> next = PENDING.entrySet().iterator().next();
+            name = next.getKey();
+            action = next.getValue();
+        }
         JsonObject body = new JsonObject();
         body.addProperty("action", action);
-        body.addProperty("playerName", clean);
+        body.addProperty("playerName", name);
         body.addProperty("actor", client.player.getName().getString());
-        post(client, "/api/v1/enemies", body,
-                action.equals("add") ? "Added " + clean + " to the global enemy list."
-                        : "Removed " + clean + " from the global enemy list.", false);
+        HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + "/api/v1/enemies"))
+                .timeout(Duration.ofSeconds(8))
+                .header("Content-Type", "application/json")
+                .header("X-LSN-Client", clientId(client))
+                .POST(HttpRequest.BodyPublishers.ofString(GSON.toJson(body))).build();
+        HTTP.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
+            int status = error == null && response != null ? response.statusCode() : 0;
+            boolean sent = status >= 200 && status < 300;
+            // A rejected request (not a rate limit) would be rejected forever.
+            boolean rejected = status == 400;
+            synchronized (ENEMIES) {
+                if (sent || rejected) {
+                    PENDING.remove(name, action);
+                    saveCache();
+                }
+            }
+            UPLOADING.set(false);
+            client.execute(() -> {
+                if (client.player == null) return;
+                if (sent) {
+                    client.player.sendOverlayMessage(Component.literal(
+                            (action.equals("add") ? "Shared: added " : "Shared: removed ") + name));
+                    upload(client);
+                } else if (!rejected) {
+                    client.player.sendOverlayMessage(Component.literal(
+                            "Service unavailable. " + name + " is saved and will be shared later."));
+                }
+            });
+        });
+    }
+
+    /** Shows waiting changes on this computer before the service has them. Caller holds ENEMIES. */
+    private static void applyPending() {
+        PENDING.forEach((name, action) -> {
+            if (action.equals("add")) ENEMIES.add(name);
+            else ENEMIES.remove(name);
+        });
+    }
+
+    private static void loadCache() {
+        try {
+            if (!Files.exists(CACHE_FILE)) return;
+            JsonObject root = JsonParser.parseString(Files.readString(CACHE_FILE)).getAsJsonObject();
+            synchronized (ENEMIES) {
+                for (JsonElement name : root.getAsJsonArray("names")) ENEMIES.add(name.getAsString());
+                root.getAsJsonObject("pending").entrySet()
+                        .forEach(entry -> PENDING.put(entry.getKey(), entry.getValue().getAsString()));
+                applyPending();
+            }
+        } catch (IOException | RuntimeException e) {
+            System.err.println("[LSN+] Could not load the shared enemy copy: " + e.getMessage());
+        }
+    }
+
+    /** Caller holds ENEMIES. */
+    private static void saveCache() {
+        JsonObject root = new JsonObject();
+        JsonArray names = new JsonArray();
+        ENEMIES.forEach(names::add);
+        JsonObject pending = new JsonObject();
+        PENDING.forEach(pending::addProperty);
+        root.add("names", names);
+        root.add("pending", pending);
+        try {
+            Files.createDirectories(CACHE_FILE.getParent());
+            Files.writeString(CACHE_FILE, GSON.toJson(root));
+        } catch (IOException e) {
+            System.err.println("[LSN+] Could not save the shared enemy copy: " + e.getMessage());
+        }
     }
 
     private static void pollChat(Minecraft client) {
@@ -188,12 +292,14 @@ final class SharedCommunityClient {
                 synchronized (ENEMIES) {
                     ENEMIES.clear();
                     for (JsonElement value : names) ENEMIES.add(value.getAsString());
+                    applyPending();
+                    saveCache();
                 }
             } catch (RuntimeException ignored) { }
         });
     }
 
-    private static void post(Minecraft client, String path, JsonObject body, String success, boolean isChat) {
+    private static void post(Minecraft client, String path, JsonObject body, String success) {
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + path))
                 .timeout(Duration.ofSeconds(8))
                 .header("Content-Type", "application/json")
@@ -204,7 +310,6 @@ final class SharedCommunityClient {
                 if (client.player == null) return;
                 if (error == null && response != null && response.statusCode() >= 200 && response.statusCode() < 300) {
                     client.player.sendOverlayMessage(Component.literal(success));
-                    if (!isChat) pollEnemies(client);
                 } else {
                     String reason = response == null ? "network error" : "service returned HTTP " + response.statusCode();
                     client.player.sendOverlayMessage(Component.literal("LSN+ online service unavailable (" + reason + ")."));

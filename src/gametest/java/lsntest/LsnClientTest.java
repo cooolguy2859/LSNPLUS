@@ -118,6 +118,20 @@ public class LsnClientTest implements FabricClientGameTest {
         });
     }
 
+    private static void setApi(ClientGameTestContext c, String address) {
+        c.runOnClient(mc -> {
+            try {
+                var config = Class.forName("net.lifesteal.lsnplus.client.LSNPlusClient").getDeclaredField("config");
+                config.setAccessible(true);
+                var url = config.get(null).getClass().getDeclaredField("apiBaseUrl");
+                url.setAccessible(true);
+                url.set(config.get(null), address);
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
     @Override
     public void runTest(ClientGameTestContext c) {
         MixinEnvironment.getCurrentEnvironment().audit();
@@ -125,17 +139,7 @@ public class LsnClientTest implements FabricClientGameTest {
         check(FabricLoader.getInstance().getModContainer("lsnplus").orElseThrow().getMetadata().getName().equals("LSN+"),
             "mod is named LSN+");
         // Never touch the real shared enemy list or chat from a test.
-        c.runOnClient(mc -> {
-            try {
-                var config = Class.forName("net.lifesteal.lsnplus.client.LSNPlusClient").getDeclaredField("config");
-                config.setAccessible(true);
-                var url = config.get(null).getClass().getDeclaredField("apiBaseUrl");
-                url.setAccessible(true);
-                url.set(config.get(null), "");
-            } catch (ReflectiveOperationException e) {
-                throw new RuntimeException(e);
-            }
-        });
+        setApi(c, "");
         try (TestSingleplayerContext world = c.worldBuilder().create()) {
             c.waitTicks(60);
             world.getServer().runCommand("gamerule spawn_mobs false");
@@ -249,6 +253,38 @@ public class LsnClientTest implements FabricClientGameTest {
                 double off = ((yaw - turn[3]) % 360 + 540) % 360 - 180;
                 check(Math.abs(off) < 2, "line follows a model turned to " + turn[3] + ": " + yaw);
             }
+
+            // Enemy changes made while the service is down are kept, then uploaded when it is back.
+            java.util.List<String> uploads = new java.util.concurrent.CopyOnWriteArrayList<>();
+            var cache = FabricLoader.getInstance().getConfigDir().resolve("lsnplus-shared-enemies.json");
+            try {
+                setApi(c, "http://127.0.0.1:9");
+                c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add LaterEnemy"));
+                c.waitTicks(40);
+                String waiting = java.nio.file.Files.readString(cache);
+                check(waiting.contains("\"LaterEnemy\":\"add\""), "an add made during an outage is saved: " + waiting);
+                var fake = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+                fake.createContext("/api/v1/enemies", exchange -> {
+                    String sent = new String(exchange.getRequestBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                    if (exchange.getRequestMethod().equals("POST")) uploads.add(sent);
+                    byte[] reply = "{\"enemies\":[\"LaterEnemy\"]}".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(200, reply.length);
+                    exchange.getResponseBody().write(reply);
+                    exchange.close();
+                });
+                fake.start();
+                setApi(c, "http://127.0.0.1:" + fake.getAddress().getPort());
+                c.waitTicks(700);
+                check(uploads.size() == 1 && uploads.get(0).contains("LaterEnemy"), "the saved add is uploaded once: " + uploads);
+                String done = java.nio.file.Files.readString(cache);
+                check(done.contains("\"pending\":{}") && done.contains("LaterEnemy"), "nothing left waiting: " + done);
+                setApi(c, "");
+                fake.stop(0);
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            check(((String) call("dev.cannonlines.Sharing", "status", new Class<?>[0])).startsWith("with everyone"),
+                "everyone is in one party by default");
 
             // HUD editor, driven by the mouse.
             c.runOnClient(mc -> mc.player.connection.sendCommand("enemy add Someone"));

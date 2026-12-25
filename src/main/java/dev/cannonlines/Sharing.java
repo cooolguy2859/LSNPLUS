@@ -8,7 +8,10 @@ import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -16,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.Vec3;
@@ -27,7 +31,9 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Sharing {
     private static final String API = "https://cannonlines-party.firewolfjm10.workers.dev";
-    private static final String ROOM = "lsnplus-global";
+    /** The party everyone is in unless they join another with /cannonparty. */
+    private static final String EVERYONE = "lsnplus-global";
+    private static final Path PARTY_FILE = FabricLoader.getInstance().getConfigDir().resolve("lsnplus-party.txt");
     private static final long LIFETIME_MS = 20_000L;
     private static final int POLL_TICKS = 40;
     private static final int MARK_REFRESH_TICKS = 160;
@@ -40,9 +46,43 @@ public final class Sharing {
     private volatile Map<String, Ping> pings = Map.of();
     private static volatile Map<String, Mark> marks = Map.of();
     private String server = "";
+    private String joined = "";
     private String marked;
     private int ticks;
     private int markTicks;
+
+    private static String room = savedRoom();
+
+    private static String savedRoom() {
+        try {
+            if (Files.exists(PARTY_FILE)) {
+                String code = Files.readString(PARTY_FILE).trim();
+                if (code.matches("[A-Za-z0-9_-]{3,24}")) return code;
+            }
+        } catch (IOException ignored) {
+        }
+        return EVERYONE;
+    }
+
+    /** Joins a private party, or the one for everyone when the code is null. False if the code is bad. */
+    static boolean join(String code) {
+        if (code != null && !code.matches("[A-Za-z0-9_-]{3,24}")) return false;
+        room = code == null ? EVERYONE : code;
+        try {
+            if (code == null) {
+                Files.deleteIfExists(PARTY_FILE);
+            } else {
+                Files.createDirectories(PARTY_FILE.getParent());
+                Files.writeString(PARTY_FILE, code);
+            }
+        } catch (IOException ignored) {
+        }
+        return true;
+    }
+
+    static String status() {
+        return room.equals(EVERYONE) ? "with everyone on LSN+" : "in private party " + room;
+    }
 
     public static boolean isEnabled() { return Settings.bool("share.on", true); }
     public static void setEnabled(boolean value) {
@@ -80,7 +120,9 @@ public final class Sharing {
             marked = null;
             return;
         }
-        if (!current.equals(server)) {
+        // A change of server or of party both start afresh.
+        if (!(room + "@" + current).equals(joined)) {
+            joined = room + "@" + current;
             server = current;
             pings = Map.of();
             marks = Map.of();
@@ -113,8 +155,8 @@ public final class Sharing {
     private void poll(Minecraft client) {
         if (!polling.compareAndSet(false, true)) return;
         String own = client.player.getName().getString();
-        String asked = server;
-        HttpRequest request = HttpRequest.newBuilder(uri("/party/state", asked)).timeout(Duration.ofSeconds(5)).GET().build();
+        String asked = joined;
+        HttpRequest request = HttpRequest.newBuilder(uri("/party/state", server)).timeout(Duration.ofSeconds(5)).GET().build();
         http.sendAsync(request, HttpResponse.BodyHandlers.ofString()).whenComplete((response, error) -> {
             polling.set(false);
             if (error != null || response == null || response.statusCode() != 200) return;
@@ -127,7 +169,7 @@ public final class Sharing {
     }
 
     private void receive(Minecraft client, String own, String asked, String body) {
-        if (!asked.equals(server) || !isEnabled()) return;
+        if (!asked.equals(joined) || !isEnabled()) return;
         try {
             JsonObject root = JsonParser.parseString(body).getAsJsonObject();
             long serverTime = root.get("serverTime").getAsLong();
@@ -179,6 +221,6 @@ public final class Sharing {
     }
 
     private static URI uri(String path, String server) {
-        return URI.create(API + path + "?code=" + ROOM + "&server=" + URLEncoder.encode(server, StandardCharsets.UTF_8));
+        return URI.create(API + path + "?code=" + room + "&server=" + URLEncoder.encode(server, StandardCharsets.UTF_8));
     }
 }
