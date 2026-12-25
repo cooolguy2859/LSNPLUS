@@ -23,9 +23,9 @@ import net.minecraft.util.Mth;
 
 /** The two movable, resizable panels: the enemy list and the alerts. */
 final class Hud {
-    /** The "CannonLines" section under Options, Controls, Key Binds. */
+    /** The one "LSN+" section under Options, Controls, Key Binds. */
     static final KeyMapping.Category KEY_CATEGORY =
-        KeyMapping.Category.register(Identifier.fromNamespaceAndPath("cannonlines", "main"));
+        KeyMapping.Category.register(Identifier.fromNamespaceAndPath("lsnplus", "main"));
     static final int MIN_SCALE = 50;
     static final int MAX_SCALE = 300;
     private static final int ENEMY_WIDTH = 150;
@@ -92,7 +92,7 @@ final class Hud {
         extraAlerts = extra;
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cannonlines", "enemy_hud"), (graphics, delta) -> {
             Minecraft client = Minecraft.getInstance();
-            if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ENEMY.on() || client.player == null || EnemyList.NAMES.isEmpty()) return;
+            if (!LSNPlusClient.isEnabled() || editing(client) || !Panel.ENEMY.on() || client.player == null || EnemyList.all().isEmpty()) return;
             drawEnemies(graphics, client, false);
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cannonlines", "alerts"), (graphics, delta) -> {

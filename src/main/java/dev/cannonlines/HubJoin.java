@@ -26,6 +26,14 @@ public final class HubJoin {
         footer = text == null ? "" : text.getString();
     }
 
+    private static final Pattern SERVER = Pattern.compile("\\|\\s*([a-z0-9_-]+)\\s*$", Pattern.MULTILINE);
+
+    /** The sub-server under the tab list, such as "alcatraz", or an empty string. */
+    static String serverName() {
+        var match = SERVER.matcher(footer.replaceAll("\\u00a7.", "").toLowerCase(Locale.ROOT));
+        return match.find() ? match.group(1) : "";
+    }
+
     static boolean isHub(String text) {
         return HUB.matcher(text.replaceAll("\u00a7.", "").toLowerCase(Locale.ROOT)).find();
     }

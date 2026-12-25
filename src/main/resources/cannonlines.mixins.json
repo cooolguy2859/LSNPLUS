@@ -8,7 +8,8 @@
     "DisconnectedScreenAccessor",
     "GameRendererMixin",
     "TabFooterMixin",
-    "LoginFooterMixin"
+    "LoginFooterMixin",
+    "KeyMappingAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

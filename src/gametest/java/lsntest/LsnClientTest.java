@@ -124,6 +124,18 @@ public class LsnClientTest implements FabricClientGameTest {
         check(true, "mixin audit");
         check(FabricLoader.getInstance().getModContainer("lsnplus").orElseThrow().getMetadata().getName().equals("LSN+"),
             "mod is named LSN+");
+        // Never touch the real shared enemy list or chat from a test.
+        c.runOnClient(mc -> {
+            try {
+                var config = Class.forName("net.lifesteal.lsnplus.client.LSNPlusClient").getDeclaredField("config");
+                config.setAccessible(true);
+                var url = config.get(null).getClass().getDeclaredField("apiBaseUrl");
+                url.setAccessible(true);
+                url.set(config.get(null), "");
+            } catch (ReflectiveOperationException e) {
+                throw new RuntimeException(e);
+            }
+        });
         try (TestSingleplayerContext world = c.worldBuilder().create()) {
             c.waitTicks(60);
             world.getServer().runCommand("gamerule spawn_mobs false");
@@ -298,9 +310,10 @@ public class LsnClientTest implements FabricClientGameTest {
             c.takeScreenshot("reconnect");
             c.runOnClient(mc -> {
                 for (var key : mc.options.keyMappings) {
-                    if (key.getName().contains("cannon") || key.getName().contains("lsnplus")) {
-                        System.out.println("LSNTEST key " + key.getName() + " -> " + key.getTranslatedKeyMessage().getString());
-                    }
+                    String category = key.getCategory().id().toString();
+                    if (category.startsWith("minecraft:")) continue;
+                    System.out.println("LSNTEST key " + key.getName() + " [" + category + "] -> " + key.getTranslatedKeyMessage().getString());
+                    check(category.equals("lsnplus:main") || category.startsWith("fabric"), key.getName() + " is in the LSN+ section");
                 }
                 mc.gui.setScreen(null);
             });

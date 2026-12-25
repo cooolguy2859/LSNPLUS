@@ -6,7 +6,6 @@
   "key.lsnplus.phone_rotate": "Phone game: rotate",
   "key.lsnplus.phone_drop": "Phone game: hard drop",
   "key.lsnplus.phone_restart": "Phone game: restart",
-  "key.lsnplus.distance_ping": "CannonLines: place distance ping",
   "key.lsnplus.menu": "Open LSN+ Menu",
-  "key.category.lsnplus.menu": "LSN+"
+  "key.category.lsnplus.main": "LSN+"
 }

@@ -69,25 +69,6 @@ final class SharedCommunityClient {
                         return 1;
                     })));
 
-            dispatcher.register(ClientCommands.literal("lsnenemy")
-                    .then(ClientCommands.literal("list").executes(context -> {
-                        context.getSource().sendFeedback(Component.literal(ENEMIES.isEmpty()
-                                ? "The shared LSN+ enemy list is empty."
-                                : "Shared enemies: " + String.join(", ", ENEMIES)));
-                        return 1;
-                    }))
-                    .then(ClientCommands.literal("add")
-                            .then(ClientCommands.argument("player", StringArgumentType.word()).executes(context -> {
-                                updateEnemy(Minecraft.getInstance(), "add",
-                                        StringArgumentType.getString(context, "player"));
-                                return 1;
-                            })))
-                    .then(ClientCommands.literal("remove")
-                            .then(ClientCommands.argument("player", StringArgumentType.word()).executes(context -> {
-                                updateEnemy(Minecraft.getInstance(), "remove",
-                                        StringArgumentType.getString(context, "player"));
-                                return 1;
-                            }))));
         });
     }
 
@@ -95,6 +76,12 @@ final class SharedCommunityClient {
     static boolean isSharedEnemy(String name) {
         synchronized (ENEMIES) {
             return ENEMIES.contains(name);
+        }
+    }
+
+    static Set<String> enemies() {
+        synchronized (ENEMIES) {
+            return new TreeSet<>(ENEMIES);
         }
     }
 
@@ -136,7 +123,7 @@ final class SharedCommunityClient {
         post(client, "/api/v1/chat", body, "Global message sent.", true);
     }
 
-    private static void updateEnemy(Minecraft client, String action, String name) {
+    static void updateEnemy(Minecraft client, String action, String name) {
         if (client.player == null) return;
         String clean = name == null ? "" : name.trim();
         if (!clean.matches("[A-Za-z0-9_]{1,16}")) {

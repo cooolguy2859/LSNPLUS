@@ -46,7 +46,7 @@ public final class CannonLinesClient implements ClientModInitializer {
     private int pingTicksRemaining;
 
     private KeyMapping markEnemyKey;
-    private final PartyClient partyClient = new PartyClient();
+    private final Sharing sharing = new Sharing();
     private final AutoReconnectManager autoReconnect = new AutoReconnectManager();
     private static volatile UUID markedPlayerId;
     private static final long MARK_DURATION_MILLIS = 20L * 60L * 1000L;
@@ -59,7 +59,7 @@ public final class CannonLinesClient implements ClientModInitializer {
         enabled = Settings.bool("lines.on", true);
         Hud.register(LSNPlusClient::isEnabled, java.util.List::of);
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cannonlines", "pings"),
-            (graphics, delta) -> { if (LSNPlusClient.isEnabled()) PingMarkers.render(graphics, pingPosition, partyClient); });
+            (graphics, delta) -> { if (LSNPlusClient.isEnabled()) PingMarkers.render(graphics, pingPosition, sharing); });
         pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
             "key.cannonlines.distance_ping", InputConstants.Type.KEYBOARD, InputConstants.KEY_1, Hud.KEY_CATEGORY
         ));
@@ -75,6 +75,7 @@ public final class CannonLinesClient implements ClientModInitializer {
             "key.cannonlines.auto_reconnect_toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_F8, Hud.KEY_CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents.CLIENT_STARTED.register(Keys::adoptBundled);
 
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, registryAccess) -> {
             HudCommands.register(dispatcher, () -> enabled && LSNPlusClient.isEnabled(), on -> { if (LSNPlusClient.isEnabled()) enabled = on; }, DEFAULT_LINE_LENGTH);
@@ -112,21 +113,6 @@ public final class CannonLinesClient implements ClientModInitializer {
                 return Command.SINGLE_SUCCESS;
             })));
 
-            dispatcher.register(ClientCommands.literal("cannonparty")
-                .then(ClientCommands.literal("join")
-                    .then(ClientCommands.argument("code", StringArgumentType.word())
-                        .executes(context -> {
-                            partyClient.join(StringArgumentType.getString(context, "code"), Minecraft.getInstance());
-                            return Command.SINGLE_SUCCESS;
-                        })))
-                .then(ClientCommands.literal("leave").executes(context -> {
-                    partyClient.leave(Minecraft.getInstance());
-                    return Command.SINGLE_SUCCESS;
-                }))
-                .then(ClientCommands.literal("status").executes(context -> {
-                    context.getSource().sendFeedback(Component.literal("CannonLines party: " + partyClient.status()));
-                    return Command.SINGLE_SUCCESS;
-                })));
         });
     }
 
@@ -156,12 +142,13 @@ public final class CannonLinesClient implements ClientModInitializer {
             return;
         }
 
-        partyClient.tick(client);
         HubJoin.tick(client);
         while (pingKey.consumeClick()) createDistancePing(client);
         while (markEnemyKey.consumeClick()) toggleMarkedPlayer(client);
         updateMarkedPlayer(client);
         updateDistancePing(client);
+        Player markedTarget = markedPlayerId == null ? null : client.level.getPlayerByUUID(markedPlayerId);
+        sharing.tick(client, markedTarget == null ? null : markedTarget.getGameProfile().name());
 
     }
 
@@ -171,8 +158,8 @@ public final class CannonLinesClient implements ClientModInitializer {
         if (entity instanceof Player player) {
             if (player == Minecraft.getInstance().player) return 0;
             String name = player.getGameProfile().name();
-            boolean enemy = player.getUUID().equals(markedPlayerId) || EnemyList.NAMES.contains(name)
-                || net.lifesteal.lsnplus.client.LSNPlusClient.isSharedEnemy(name);
+            boolean enemy = player.getUUID().equals(markedPlayerId) || Sharing.isMarked(name)
+                || EnemyList.contains(name);
             return enemy ? 0xFFFF3333 : 0;
         }
         EntityType<?> type = entity.getType();
@@ -287,7 +274,7 @@ public final class CannonLinesClient implements ClientModInitializer {
 
         pingPosition = blockHit.getLocation();
         pingTicksRemaining = PING_LIFETIME_TICKS;
-        partyClient.sendPing(client, pingPosition);
+        sharing.sendPing(client, pingPosition);
     }
 
     private void updateDistancePing(Minecraft client) {

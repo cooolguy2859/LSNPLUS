@@ -1,7 +1,5 @@
 package dev.cannonlines;
 
-import java.util.ArrayList;
-import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -22,15 +20,14 @@ public final class PingMarkers {
         cameraPos = position;
     }
 
-    static void render(GuiGraphicsExtractor graphics, Vec3 own, PartyClient party) {
+    static void render(GuiGraphicsExtractor graphics, Vec3 own, Sharing sharing) {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null || cameraPos == null) return;
-        List<Vec3> positions = new ArrayList<>(party.visiblePings(client));
-        if (own != null) positions.add(own);
-        for (Vec3 position : positions) draw(graphics, client.font, position);
+        for (Sharing.Ping ping : sharing.visiblePings(client)) draw(graphics, client.font, ping.position(), ping.player() + " ");
+        if (own != null) draw(graphics, client.font, own, "");
     }
 
-    private static void draw(GuiGraphicsExtractor graphics, Font font, Vec3 position) {
+    private static void draw(GuiGraphicsExtractor graphics, Font font, Vec3 position, String name) {
         Vec3 relative = position.subtract(cameraPos);
         Vector4f point = new Vector4f((float) relative.x, (float) relative.y, (float) relative.z, 1.0F);
         CAMERA.transform(point);
@@ -40,7 +37,7 @@ public final class PingMarkers {
 
         double distance = relative.length();
         float scale = (float) Mth.clamp(1.7 - 0.3 * Math.log10(Math.max(distance, 1.0)), 0.9, 1.7);
-        String label = String.format("%.1fm", distance);
+        String label = name + String.format("%.1fm", distance);
         int width = font.width(label);
 
         graphics.pose().pushMatrix();

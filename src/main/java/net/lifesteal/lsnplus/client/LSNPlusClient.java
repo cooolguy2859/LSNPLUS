@@ -40,6 +40,17 @@ public final class LSNPlusClient implements ClientModInitializer {
         });
     }
 
+    public static java.util.Set<String> sharedEnemies() {
+        return SharedCommunityClient.enemies();
+    }
+
+    /** Adds or removes a name for everyone. False when no online service is configured. */
+    public static boolean changeSharedEnemy(String action, String name) {
+        if (getApiBaseUrl().isBlank()) return false;
+        SharedCommunityClient.updateEnemy(net.minecraft.client.Minecraft.getInstance(), action, name);
+        return true;
+    }
+
     public static boolean isSharedEnemy(String name) {
         return SharedCommunityClient.isSharedEnemy(name);
     }

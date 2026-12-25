@@ -44,6 +44,18 @@ final class EnemyList {
         return removed;
     }
 
+    /** The list everyone shares, plus names saved on this computer before it was shared. */
+    static Set<String> all() {
+        Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
+        names.addAll(net.lifesteal.lsnplus.client.LSNPlusClient.sharedEnemies());
+        names.addAll(NAMES);
+        return names;
+    }
+
+    static boolean contains(String name) {
+        return all().contains(name);
+    }
+
     private static void save() {
         try {
             Files.createDirectories(FILE.getParent());
@@ -76,7 +88,7 @@ final class EnemyList {
 
     /** Saved names, online ones first. */
     static List<String> sorted(Set<String> online) {
-        List<String> names = new ArrayList<>(NAMES);
+        List<String> names = new ArrayList<>(all());
         names.sort((a, b) -> Boolean.compare(online.contains(b.toLowerCase(Locale.ROOT)), online.contains(a.toLowerCase(Locale.ROOT))));
         return names;
     }

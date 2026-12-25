@@ -21,14 +21,17 @@ final class HudCommands {
             .executes(c -> say(c.getSource(), "/enemy add <player>, /enemy remove <player>, /enemy list"))
             .then(ClientCommands.literal("add").then(ClientCommands.argument("player", StringArgumentType.word()).executes(c -> {
                 String name = StringArgumentType.getString(c, "player");
+                if (net.lifesteal.lsnplus.client.LSNPlusClient.changeSharedEnemy("add", name)) return 1;
                 return say(c.getSource(), EnemyList.add(name) ? "Added " + name + " to your enemy list." : name + " is already on your enemy list.");
             })))
             .then(ClientCommands.literal("remove").then(ClientCommands.argument("player", StringArgumentType.word()).executes(c -> {
                 String name = StringArgumentType.getString(c, "player");
-                return say(c.getSource(), EnemyList.remove(name) ? "Removed " + name + " from your enemy list." : name + " wasn't on your enemy list.");
+                boolean local = EnemyList.remove(name);
+                if (net.lifesteal.lsnplus.client.LSNPlusClient.changeSharedEnemy("remove", name)) return 1;
+                return say(c.getSource(), local ? "Removed " + name + " from your enemy list." : name + " wasn't on your enemy list.");
             })))
-            .then(ClientCommands.literal("list").executes(c -> say(c.getSource(), EnemyList.NAMES.isEmpty()
-                ? "Your enemy list is empty. Use /enemy add <player>." : "Enemies: " + String.join(", ", EnemyList.NAMES)))));
+            .then(ClientCommands.literal("list").executes(c -> say(c.getSource(), EnemyList.all().isEmpty()
+                ? "The enemy list is empty. Use /enemy add <player>." : "Enemies: " + String.join(", ", EnemyList.all())))));
         dispatcher.register(panel("enemyhud", Hud.Panel.ENEMY));
         dispatcher.register(panel("alerthud", Hud.Panel.ALERTS));
         dispatcher.register(ClientCommands.literal("cannonlines")

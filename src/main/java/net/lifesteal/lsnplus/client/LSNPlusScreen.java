@@ -3,6 +3,7 @@ package net.lifesteal.lsnplus.client;
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cannonlines.CannonLinesClient;
 import dev.cannonlines.HubJoin;
+import dev.cannonlines.Sharing;
 import dev.cannonlines.Theme;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
@@ -14,7 +15,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -58,7 +58,7 @@ public final class LSNPlusScreen extends Screen {
     }
 
     static void register() {
-        KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("lsnplus", "menu"));
+        KeyMapping.Category category = dev.cannonlines.Keys.category();
         KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.lsnplus.menu",
             InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
@@ -100,6 +100,7 @@ public final class LSNPlusScreen extends Screen {
             case GENERAL -> {
                 toggle("LSN+", "Master switch", LSNPlusClient::isEnabled, LSNPlusClient::setEnabled);
                 toggle("Auto-join Lifesteal", "Leaves the hub for you", HubJoin::isEnabled, HubJoin::setEnabled);
+                toggle("Shared pings", "Send and see pings, marks", Sharing::isEnabled, Sharing::setEnabled);
                 action("Auto-Reconnect", "Status and controls", "Open", CannonLinesClient::openAutoReconnectScreen);
             }
             case HUD -> {
@@ -155,7 +156,7 @@ public final class LSNPlusScreen extends Screen {
         }
         if (page == Page.ONLINE) {
             String[] help = {"Global chat", "/lsnchat <message>", "/lsnchat history", "",
-                "Shared enemy list (outlined red)", "/lsnenemy add <player>", "/lsnenemy remove <player>", "/lsnenemy list"};
+                "Enemy list, shared by everyone", "/enemy add <player>", "/enemy remove <player>", "/enemy list"};
             for (int i = 0; i < help.length; i++) graphics.text(font, help[i], x + 4, top + 42 + i * 12, 0xFFD7E2F0, false);
         }
         if (!notice.isEmpty()) {
