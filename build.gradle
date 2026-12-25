@@ -1,5 +1,5 @@
 plugins {
-    id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'net.fabricmc.fabric-loom-remap' version "${loom_version}"
     id 'maven-publish'
 }
 
@@ -20,9 +20,10 @@ repositories {
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
-    implementation "net.fabricmc:fabric-loader:${project.loader_version}"
-    implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
-    compileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    modCompileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
 }
 
 def mendIqGameVersion = project.minecraft_version
@@ -53,15 +54,16 @@ def pingWheelDir = layout.buildDirectory.dir("generated/ping-wheel-resources")
 sourceSets.main.resources.srcDir(pingWheelDir)
 
 tasks.register("downloadPingWheel") {
-    def target = layout.buildDirectory.file("generated/ping-wheel-resources/META-INF/jars/Ping-Wheel-1.13.1-fabric-26.3.jar")
+    def target = layout.buildDirectory.file("generated/ping-wheel-resources/META-INF/jars/Ping-Wheel-1.13.1-fabric-1.21.11.jar")
     outputs.file(target)
     doLast {
         File jarFile = target.get().asFile
         jarFile.parentFile.mkdirs()
-        URL url = new URL("https://github.com/LukenSkyne/Minecraft-Ping-Wheel/releases/download/v1.13.1-fabric-26.3/Ping-Wheel-1.13.1-fabric-26.3.jar")
+        URL url = new URL("https://github.com/LukenSkyne/Minecraft-Ping-Wheel/releases/download/v1.13.1-fabric-1.21.11/Ping-Wheel-1.13.1-fabric-1.21.11.jar")
         url.openStream().withCloseable { input -> jarFile.withOutputStream { output -> input.transferTo(output) } }
         String hash = java.security.MessageDigest.getInstance("SHA-256").digest(jarFile.bytes).encodeHex().toString()
-        if (hash != "94e65139a01928a53486f7b0ecaa7141ec4482ff66b720720a33bfe2de66d073") {
+        println("PINGWHEEL_SHA256 " + hash)
+        if (hash != "PINGWHEEL_HASH") {
             throw new GradleException("Ping Wheel dependency checksum mismatch")
         }
     }
@@ -80,18 +82,21 @@ processResources {
 }
 
 tasks.named("jar", Jar) {
+    archiveClassifier = "dev"
+}
+tasks.named("remapJar") {
     archiveFileName = "LSN+-${project.minecraft_version}.jar"
 }
 
 java {
     toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
+        languageVersion = JavaLanguageVersion.of(21)
     }
     withSourcesJar()
 }
 
 tasks.withType(JavaCompile).configureEach {
-    options.release = 25
+    options.release = 21
     options.encoding = "UTF-8"
 }
 
@@ -107,10 +112,18 @@ fabricApi {
 dependencies {
     productionRuntimeMods "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 }
-def gametestJar = tasks.register("gametestJar", Jar) {
-    archiveClassifier = "gametest"
+def gametestDevJar = tasks.register("gametestDevJar", Jar) {
+    archiveClassifier = "gametest-dev"
     destinationDirectory = layout.buildDirectory.dir("gametest-libs")
     from sourceSets.gametest.output
+}
+// The production client runs on intermediary names, so the test mod is remapped like the mod itself.
+def gametestJar = tasks.register("gametestJar", net.fabricmc.loom.task.RemapJarTask) {
+    inputFile = gametestDevJar.flatMap { it.archiveFile }
+    classpath.from(sourceSets.gametest.compileClasspath)
+    addNestedDependencies = false
+    archiveClassifier = "gametest"
+    destinationDirectory = layout.buildDirectory.dir("gametest-libs")
 }
 tasks.register("clientTest", net.fabricmc.loom.task.prod.ClientProductionRunTask) {
     jvmArgs.add("-Dfabric.client.gametest")

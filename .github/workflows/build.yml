@@ -18,7 +18,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '25'
+          java-version: '21'
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -27,7 +27,7 @@ jobs:
         run: gradle --no-daemon build
       - name: Verify the JAR
         run: |
-          jar="build/libs/LSN+-26.3.jar"
+          jar="build/libs/LSN+-1.21.11.jar"
           test -f "$jar"
           unzip -l "$jar"
           unzip -p "$jar" fabric.mod.json
@@ -35,8 +35,8 @@ jobs:
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: LSNPlus-26.3
-          path: build/libs/LSN+-26.3.jar
+          name: LSNPlus-1.21.11
+          path: build/libs/LSN+-1.21.11.jar
       - name: Set up Node
         uses: actions/setup-node@v4
         with:
@@ -74,5 +74,5 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: LSNPlus-screenshots
+          name: LSNPlus-screenshots-1.21.11
           path: '**/screenshots/*.png'

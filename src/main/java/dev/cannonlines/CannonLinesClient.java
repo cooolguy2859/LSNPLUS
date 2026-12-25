@@ -61,18 +61,18 @@ public final class CannonLinesClient implements ClientModInitializer {
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("cannonlines", "pings"),
             (graphics, delta) -> { if (LSNPlusClient.isEnabled()) PingMarkers.render(graphics, pingPosition, sharing); });
         pingKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.cannonlines.distance_ping", InputConstants.Type.KEYBOARD, InputConstants.KEY_1, Hud.KEY_CATEGORY
+            "key.cannonlines.distance_ping", InputConstants.Type.KEYSYM, InputConstants.KEY_1, Hud.KEY_CATEGORY
         ));
         markEnemyKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.cannonlines.mark_enemy", InputConstants.Type.KEYBOARD, InputConstants.KEY_J, Hud.KEY_CATEGORY
+            "key.cannonlines.mark_enemy", InputConstants.Type.KEYSYM, InputConstants.KEY_J, Hud.KEY_CATEGORY
         ));
 
         autoReconnectMenuKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.cannonlines.auto_reconnect_menu", InputConstants.Type.KEYBOARD, InputConstants.KEY_RSHIFT, Hud.KEY_CATEGORY
+            "key.cannonlines.auto_reconnect_menu", InputConstants.Type.KEYSYM, InputConstants.KEY_RSHIFT, Hud.KEY_CATEGORY
         ));
 
         autoReconnectToggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-            "key.cannonlines.auto_reconnect_toggle", InputConstants.Type.KEYBOARD, InputConstants.KEY_F8, Hud.KEY_CATEGORY
+            "key.cannonlines.auto_reconnect_toggle", InputConstants.Type.KEYSYM, InputConstants.KEY_F8, Hud.KEY_CATEGORY
         ));
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
         Sharing.register();

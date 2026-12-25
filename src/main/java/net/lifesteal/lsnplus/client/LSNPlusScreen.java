@@ -60,7 +60,7 @@ public final class LSNPlusScreen extends Screen {
     static void register() {
         KeyMapping.Category category = dev.cannonlines.Keys.category();
         KeyMapping key = KeyMappingHelper.registerKeyMapping(new KeyMapping("key.lsnplus.menu",
-            InputConstants.Type.KEYBOARD, InputConstants.UNKNOWN.getValue(), category));
+            InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.getValue(), category));
         ClientCommandRegistrationCallback.EVENT.register((dispatcher, access) -> dispatcher.register(
             ClientCommands.literal("lsn").executes(context -> {
                 openSoon();
