@@ -60,10 +60,12 @@ public final class LSNPlusClient implements ClientModInitializer {
 
     public static void setEnabled(boolean enabled) {
         if (config.enabled != enabled) {
+            // The master switch turns Mend IQ off; turning it back on keeps the Smart mend choice.
+            if (!enabled && dev.cannonlines.MendIq.isPresent()) config.mendWasOn = dev.cannonlines.MendIq.isEnabled();
             config.enabled = enabled;
             HotbarRepeatConfig.onMasterToggle();
+            setMendIqEnabled(enabled && config.mendWasOn);
         }
-        setMendIqEnabled(enabled);
         saveConfig();
     }
 
@@ -108,6 +110,7 @@ public final class LSNPlusClient implements ClientModInitializer {
 
     private static final class Config {
         boolean enabled = true;
+        boolean mendWasOn = true;
         String apiBaseUrl = "https://lsnplus-community.firewolfjm10.workers.dev";
     }
 }

@@ -432,6 +432,12 @@ public class LsnClientTest implements FabricClientGameTest {
             c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, !mendWas));
             boolean mendNow = c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0]));
             check(mendNow != mendWas, "smart mend switches " + mendWas + " -> " + mendNow);
+            // Smart mend stays off when the master switch is turned off and on again.
+            c.runOnClient(mc -> call("net.lifesteal.lsnplus.client.LSNPlusClient", "setEnabled", new Class<?>[] {boolean.class}, false));
+            c.waitTicks(5);
+            c.runOnClient(mc -> call("net.lifesteal.lsnplus.client.LSNPlusClient", "setEnabled", new Class<?>[] {boolean.class}, true));
+            check(c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.MendIq", "isEnabled", new Class<?>[0])) == mendNow,
+                "smart mend choice survives the master switch");
             c.runOnClient(mc -> call("dev.cannonlines.MendIq", "setEnabled", new Class<?>[] {boolean.class}, mendWas));
             c.runOnClient(mc -> call("dev.cannonlines.MendIq", "openSettings",
                 new Class<?>[] {net.minecraft.client.gui.screens.Screen.class}, mc.gui.screen()));
