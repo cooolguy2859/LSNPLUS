@@ -63,6 +63,8 @@ public final class LSNPlusScreen extends Screen {
 
     private EditBox nameBox;
     private String typed = "";
+    /** A clicked button takes the focus after its page is rebuilt, so the box gets it a tick later. */
+    private boolean focusBox;
     /** The enemy whose remove button was clicked once. */
     private String removing;
     private List<String> listed = List.of();
@@ -206,7 +208,7 @@ public final class LSNPlusScreen extends Screen {
         nameBox.setValue(typed);
         nameBox.setResponder(value -> typed = value);
         addRenderableWidget(nameBox);
-        setFocused(nameBox);
+        focusBox = true;
         addRenderableWidget(new Theme.Button(left + shellWidth - 58, top + 38, 50, 20, "Add", this::addEnemy));
 
         listed = EnemyList.sorted(EnemyList.online(minecraft));
@@ -290,6 +292,10 @@ public final class LSNPlusScreen extends Screen {
     /** Names shared by someone else show up while the list is open. */
     @Override
     public void tick() {
+        if (page == Page.ONLINE && focusBox) {
+            focusBox = false;
+            setFocused(nameBox);
+        }
         if (page == Page.ONLINE && !listed.equals(EnemyList.sorted(EnemyList.online(minecraft)))) rebuildWidgets();
     }
 
