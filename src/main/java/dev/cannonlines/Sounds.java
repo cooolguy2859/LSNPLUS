@@ -16,6 +16,10 @@ public final class Sounds {
     private static final SoundEvent BUZZ =
         SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("lsnplus", "alert.buzz"));
 
+    /** The pump shotgun for raid TNT. */
+    private static final SoundEvent PUMP =
+        SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("lsnplus", "alert.pump"));
+
     private Sounds() {}
 
     public static boolean menuOn() { return Settings.bool("sound.menu", true); }
@@ -66,7 +70,10 @@ public final class Sounds {
     /** Each kind of alert has its own sound, so it can be told apart without looking. */
     public static void alert(String kind) {
         if (!alertsOn()) return;
-        if (kind.startsWith("Raid TNT")) play("alert", SoundEvents.TNT_PRIMED, 1.0F, 1.0F);
+        if (kind.startsWith("Raid TNT")) {
+            PLAYED.add("pump");
+            play("alert", PUMP, 1.0F, 1.0F);
+        }
         else if (kind.startsWith("Eye") || kind.startsWith("Vex")) {
             PLAYED.add("buzz");
             play("alert", BUZZ, 1.0F, 1.0F);
