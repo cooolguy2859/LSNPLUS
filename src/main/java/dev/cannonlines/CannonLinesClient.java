@@ -233,15 +233,18 @@ public final class CannonLinesClient implements ClientModInitializer {
             if (target.getUUID().equals(markedPlayerId)) {
                 clearMarkedPlayer(client);
                 client.player.displayClientMessage(Component.literal("Enemy highlight removed."), true);
+                Sounds.mark(false);
             } else {
                 clearMarkedPlayer(client);
                 markedPlayerId = target.getUUID();
                 markedUntilMillis = System.currentTimeMillis() + MARK_DURATION_MILLIS;
                 markedPlayerWasGlowing = target.isCurrentlyGlowing();
                 client.player.displayClientMessage(Component.literal("Marked " + target.getName().getString()), true);
+                Sounds.mark(true);
             }
         } else {
             client.player.displayClientMessage(Component.literal("Look directly at a player to mark them."), true);
+            Sounds.error();
         }
     }
 
@@ -288,12 +291,14 @@ public final class CannonLinesClient implements ClientModInitializer {
         HitResult hit = client.player.pick(PING_RAYCAST_DISTANCE, 1.0F, false);
         if (!(hit instanceof BlockHitResult blockHit) || hit.getType() != HitResult.Type.BLOCK) {
             client.player.displayClientMessage(Component.literal("Distance Ping: look at a block or location first."), true);
+            Sounds.error();
             return;
         }
 
         pingPosition = blockHit.getLocation();
         pingTicksRemaining = PING_LIFETIME_TICKS;
         sharing.sendPing(client, pingPosition);
+        Sounds.ping();
     }
 
     private void updateDistancePing(Minecraft client) {
