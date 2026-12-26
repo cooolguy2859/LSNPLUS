@@ -34,8 +34,41 @@ public final class Sounds {
     public static void bound() { menu("bound", SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F, 0.4F); }
     public static void clash() { menu("clash", SoundEvents.NOTE_BLOCK_BASS.value(), 0.8F, 0.6F); }
 
-    static void alert() {
-        if (alertsOn()) play("alert", SoundEvents.NOTE_BLOCK_BELL.value(), 1.4F, 0.8F);
+    public static boolean hoverOn() { return Settings.bool("sound.hover", true); }
+    public static void setHoverOn(boolean on) { Settings.set("sound.hover", on); }
+    public static boolean enemyOnlineOn() { return Settings.bool("sound.enemy", true); }
+    public static void setEnemyOnlineOn(boolean on) { Settings.set("sound.enemy", on); }
+
+    /** 25, 50, 75 or 100 percent. */
+    public static int volume() { return (int) Settings.number("sound.volume", 100); }
+    public static void nextVolume() {
+        Settings.set("sound.volume", volume() >= 100 ? 25 : volume() + 25);
+        bound();
+    }
+
+    static void hover() {
+        if (hoverOn()) menu("hover", SoundEvents.NOTE_BLOCK_HAT.value(), 1.8F, 0.15F);
+    }
+    public static void add() { menu("add", SoundEvents.EXPERIENCE_ORB_PICKUP, 1.5F, 0.4F); }
+    public static void remove() { menu("remove", SoundEvents.ITEM_PICKUP, 0.6F, 0.7F); }
+    public static void error() { menu("error", SoundEvents.NOTE_BLOCK_BASS.value(), 0.7F, 0.7F); }
+    static void grab() { menu("grab", SoundEvents.ITEM_PICKUP, 1.4F, 0.5F); }
+    static void drop() { menu("drop", SoundEvents.NOTE_BLOCK_HAT.value(), 0.7F, 0.7F); }
+    static void step() { menu("step", SoundEvents.NOTE_BLOCK_HAT.value(), 1.4F, 0.4F); }
+    static void ping() { menu("ping", SoundEvents.NOTE_BLOCK_CHIME.value(), 1.5F, 0.8F); }
+    static void mark(boolean on) { menu(on ? "mark" : "unmark", SoundEvents.ARROW_HIT_PLAYER, on ? 1.2F : 0.6F, 0.5F); }
+
+    /** Each kind of alert has its own sound, so it can be told apart without looking. */
+    public static void alert(String kind) {
+        if (!alertsOn()) return;
+        if (kind.startsWith("Raid TNT")) play("alert", SoundEvents.TNT_PRIMED, 1.0F, 1.0F);
+        else if (kind.startsWith("Eye")) play("alert", SoundEvents.AMETHYST_BLOCK_CHIME, 1.8F, 1.0F);
+        else if (kind.startsWith("Vex")) play("alert", SoundEvents.VEX_AMBIENT, 1.0F, 1.0F);
+        else play("alert", SoundEvents.NOTE_BLOCK_BELL.value(), 1.4F, 0.8F);
+    }
+
+    static void enemyOnline() {
+        if (enemyOnlineOn()) play("enemy", SoundEvents.NOTE_BLOCK_DIDGERIDOO.value(), 1.2F, 1.0F);
     }
 
     private static void menu(String name, SoundEvent sound, float pitch, float volume) {
@@ -44,6 +77,6 @@ public final class Sounds {
 
     private static void play(String name, SoundEvent sound, float pitch, float volume) {
         PLAYED.add(name);
-        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume));
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(sound, pitch, volume * volume() / 100.0F));
     }
 }
