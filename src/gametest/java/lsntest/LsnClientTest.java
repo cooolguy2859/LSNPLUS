@@ -421,7 +421,10 @@ public class LsnClientTest implements FabricClientGameTest {
                     }
                 }
             }
-            for (String sound : new String[] {"tab", "alert", "open"}) {
+            check(c.computeOnClient(mc -> mc.getSoundManager().getSoundEvent(
+                    net.minecraft.resources.Identifier.fromNamespaceAndPath("lsnplus", "alert.buzz")) != null),
+                "the eye and vex buzz is in the mod's sounds");
+            for (String sound : new String[] {"tab", "alert", "open", "buzz"}) {
                 check(c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.Sounds", "played", new Class<?>[] {String.class}, sound)),
                     "sound played: " + sound);
             }

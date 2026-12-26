@@ -1,0 +1,5 @@
+{
+  "alert.buzz": {
+    "sounds": [{ "name": "lsnplus:buzz" }]
+  }
+}
