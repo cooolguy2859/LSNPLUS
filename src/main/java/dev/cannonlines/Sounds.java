@@ -4,12 +4,17 @@ import java.util.HashSet;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 
 /** The sounds of the LSN+ screens and alerts, all taken from the game's own. */
 public final class Sounds {
     private static final Set<String> PLAYED = new HashSet<>();
+
+    /** The phone buzz for an eye of ender or a vex; assets/lsnplus/sounds.json names the file. */
+    private static final SoundEvent BUZZ =
+        SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("lsnplus", "alert.buzz"));
 
     private Sounds() {}
 
@@ -62,8 +67,10 @@ public final class Sounds {
     public static void alert(String kind) {
         if (!alertsOn()) return;
         if (kind.startsWith("Raid TNT")) play("alert", SoundEvents.TNT_PRIMED, 1.0F, 1.0F);
-        else if (kind.startsWith("Eye")) play("alert", SoundEvents.AMETHYST_BLOCK_CHIME, 1.8F, 1.0F);
-        else if (kind.startsWith("Vex")) play("alert", SoundEvents.VEX_AMBIENT, 1.0F, 1.0F);
+        else if (kind.startsWith("Eye") || kind.startsWith("Vex")) {
+            PLAYED.add("buzz");
+            play("alert", BUZZ, 1.0F, 1.0F);
+        }
         else play("alert", SoundEvents.NOTE_BLOCK_BELL.value(), 1.4F, 0.8F);
     }
 
