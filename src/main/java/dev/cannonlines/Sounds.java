@@ -20,6 +20,10 @@ public final class Sounds {
     private static final SoundEvent PUMP =
         SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("lsnplus", "alert.pump"));
 
+    /** The role reveal sting for a cannon. */
+    private static final SoundEvent REVEAL =
+        SoundEvent.createVariableRangeEvent(Identifier.fromNamespaceAndPath("lsnplus", "alert.reveal"));
+
     private Sounds() {}
 
     public static boolean menuOn() { return Settings.bool("sound.menu", true); }
@@ -78,7 +82,10 @@ public final class Sounds {
             PLAYED.add("buzz");
             play("alert", BUZZ, 1.0F, 1.0F);
         }
-        else play("alert", SoundEvents.NOTE_BLOCK_BELL.value(), 1.4F, 0.8F);
+        else {
+            PLAYED.add("reveal");
+            play("alert", REVEAL, 1.0F, 1.0F);
+        }
     }
 
     static void enemyOnline() {
