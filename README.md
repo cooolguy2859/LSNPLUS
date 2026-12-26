@@ -34,7 +34,7 @@ The keys of LSN+ and Ping Wheel are not listed in Minecraft's Controls. Change t
 
 ## Menu and sounds
 
-The **Enemies** page adds names (type, then Enter), shows who is online and removes names (click × twice). The **Sounds** page switches menu sounds, hover ticks, alert sounds (cannon and TNT each have their own; an eye of ender or a vex plays a phone buzz) and the message when an enemy comes online, and sets their volume.
+The **Enemies** page adds names (type, then Enter), shows who is online and removes names (click × twice). The **Sounds** page switches menu sounds, hover ticks, alert sounds (a bell for a cannon, a pump shotgun for raid TNT, a phone buzz for an eye of ender or a vex) and the message when an enemy comes online, and sets their volume.
 
 ## Commands
 
