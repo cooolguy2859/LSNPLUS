@@ -4,5 +4,8 @@
   },
   "alert.pump": {
     "sounds": [{ "name": "lsnplus:pump" }]
+  },
+  "alert.reveal": {
+    "sounds": [{ "name": "lsnplus:reveal" }]
   }
 }
