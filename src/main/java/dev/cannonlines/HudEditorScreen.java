@@ -135,6 +135,7 @@ final class HudEditorScreen extends Screen {
                 resizeStartY = click.y();
                 resizeStartScale = selected.scale();
                 resizeStartBounds = b;
+                Sounds.grab();
                 return true;
             }
             // Alerts are anchored by their bottom-right corner.
@@ -143,6 +144,7 @@ final class HudEditorScreen extends Screen {
             offsetX = click.x() - dragX;
             offsetY = click.y() - dragY;
             dragging = true;
+            Sounds.grab();
             return true;
         }
         return super.mouseClicked(click, doubleClick);
@@ -188,6 +190,7 @@ final class HudEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent click) {
+        if (dragging || resizing) Sounds.drop();
         dragging = false;
         resizing = false;
         resizeEdge = ResizeEdge.NONE;
@@ -201,6 +204,7 @@ final class HudEditorScreen extends Screen {
         if (panel == null) return super.mouseScrolled(x, y, scrollX, scrollY);
         selected = panel;
         panel.setScale(panel.scale() + (scrollY > 0 ? 10 : -10));
+        Sounds.step();
         return true;
     }
 

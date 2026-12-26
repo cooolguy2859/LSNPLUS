@@ -14,7 +14,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.PlayerInfo;
 
 /** Saved enemy usernames, checked against the server's player list. */
-final class EnemyList {
+public final class EnemyList {
     private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("cannonlines-enemies.txt");
     static final Set<String> NAMES = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
 
@@ -45,11 +45,23 @@ final class EnemyList {
     }
 
     /** The list everyone shares, plus names saved on this computer before it was shared. */
-    static Set<String> all() {
+    public static Set<String> all() {
         Set<String> names = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
         names.addAll(net.lifesteal.lsnplus.client.LSNPlusClient.sharedEnemies());
         names.addAll(NAMES);
         return names;
+    }
+
+    /** Adds for everyone when the online service is set up, otherwise on this computer. False if not a name. */
+    public static boolean addFromMenu(String name) {
+        if (!name.matches("[A-Za-z0-9_]{1,16}") || contains(name)) return false;
+        if (!net.lifesteal.lsnplus.client.LSNPlusClient.changeSharedEnemy("add", name)) add(name);
+        return true;
+    }
+
+    public static void removeFromMenu(String name) {
+        remove(name);
+        net.lifesteal.lsnplus.client.LSNPlusClient.changeSharedEnemy("remove", name);
     }
 
     static boolean contains(String name) {
@@ -69,7 +81,7 @@ final class EnemyList {
      * Lower-case names in the player list. Some servers build the list from placeholder profiles
      * with names like "[U] Name" as display text, so the words of that text count too.
      */
-    static Set<String> online(Minecraft client) {
+    public static Set<String> online(Minecraft client) {
         Set<String> online = new HashSet<>();
         if (client.getConnection() == null) return online;
         for (PlayerInfo player : client.getConnection().getOnlinePlayers()) {
@@ -87,7 +99,7 @@ final class EnemyList {
     }
 
     /** Saved names, online ones first. */
-    static List<String> sorted(Set<String> online) {
+    public static List<String> sorted(Set<String> online) {
         List<String> names = new ArrayList<>(all());
         names.sort((a, b) -> Boolean.compare(online.contains(b.toLowerCase(Locale.ROOT)), online.contains(a.toLowerCase(Locale.ROOT))));
         return names;

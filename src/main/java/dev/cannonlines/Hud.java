@@ -4,6 +4,7 @@ import net.lifesteal.lsnplus.client.LSNPlusClient;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -11,6 +12,7 @@ import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -91,6 +93,10 @@ final class Hud {
     /** When each kind of alert was last on screen, so that the bell only rings for a new one. */
     private static final Map<String, Long> SEEN = new HashMap<>();
     private static int ticks;
+    /** When each alert now on screen appeared, for its slide-in. */
+    private static final Map<String, Long> APPEARED = new HashMap<>();
+    /** Enemies already announced as online. */
+    private static final Set<String> HERE = new HashSet<>();
 
     private Hud() {}
 
@@ -126,18 +132,43 @@ final class Hud {
     private static void ring(Minecraft client) {
         ticks++;
         if (!LSNPlusClient.isEnabled() || !Panel.ALERTS.on() || client.player == null || client.level == null) return;
-        boolean fresh = false;
         for (Row row : alertRows(client, detection)) {
-            // "Cannon x2 \u2022 6 blocks" and "Cannon \u2022 9 blocks" are the same kind.
-            String kind = row.text().split(" \u2022 ")[0].replaceAll(" x\\d+$", "").replaceAll(" \u00d7\\d+$", "");
+            String kind = kind(row.text());
             Long last = SEEN.put(kind, (long) ticks);
-            fresh |= last == null || ticks - last > 200;
+            if (last == null || ticks - last > 200) {
+                APPEARED.put(kind, System.nanoTime());
+                Sounds.alert(kind);
+            }
         }
-        if (fresh) Sounds.alert();
+    }
+
+    /** "Cannon x2 \u2022 6 blocks" and "Cannon \u2022 9 blocks" are the same kind. */
+    private static String kind(String text) {
+        return text.split(" \u2022 ")[0].replaceAll(" x\\d+$", "").replaceAll(" \u00d7\\d+$", "");
+    }
+
+    /** Says so, with a sound, when someone on the enemy list comes online. */
+    private static void announce(Minecraft client) {
+        if (client.getConnection() == null || client.player == null) {
+            HERE.clear();
+            return;
+        }
+        if (ticks % 20 != 0 || !LSNPlusClient.isEnabled() || !Sounds.enemyOnlineOn()) return;
+        Set<String> online = EnemyList.online(client);
+        List<String> arrived = new ArrayList<>();
+        for (String name : EnemyList.all()) {
+            String lower = name.toLowerCase(Locale.ROOT);
+            if (!online.contains(lower)) HERE.remove(lower);
+            else if (HERE.add(lower)) arrived.add(name);
+        }
+        if (arrived.isEmpty()) return;
+        client.player.sendOverlayMessage(Component.literal("\u26a0 Enemy online: " + String.join(", ", arrived)));
+        Sounds.enemyOnline();
     }
 
     static void tick(Minecraft client) {
         ring(client);
+        announce(client);
         if (openEditor && client.gui.screen() == null) {
             openEditor = false;
             client.gui.setScreen(new HudEditorScreen());
@@ -226,12 +257,20 @@ final class Hud {
             Item icon = tnt ? Items.TNT : name.startsWith("Eye") ? Items.ENDER_EYE
                 : name.startsWith("Vex") ? Items.IRON_SWORD : Items.FIRE_CHARGE;
             int accent = tnt ? Theme.DANGER : name.startsWith("Cannon") ? Theme.ACCENT : Theme.ACCENT_2;
-            Theme.round(graphics, 0, rowY, contentWidth, 20, Theme.EDGE);
+            Long appeared = APPEARED.get(kind(row.text()));
+            float in = appeared == null ? 1.0F : Theme.opening(appeared);
+            // A new alert slides in from the right and its border flashes for two seconds.
+            boolean flash = appeared != null && System.nanoTime() - appeared < 2_000_000_000L
+                && System.nanoTime() / 200_000_000L % 2 == 0;
+            graphics.pose().pushMatrix();
+            graphics.pose().translate((1.0F - in) * 24.0F, 0.0F);
+            Theme.round(graphics, 0, rowY, contentWidth, 20, flash ? accent : Theme.EDGE);
             graphics.fillGradient(1, rowY + 1, contentWidth - 1, rowY + 19, 0xE8162236, 0xE80A0F1A);
             graphics.fill(1, rowY + 3, 3, rowY + 17, accent);
             graphics.item(new ItemStack(icon), 5, rowY + 2);
             graphics.text(font, name, 25, rowY + 6, row.color(), true);
             graphics.text(font, distance, contentWidth - font.width(distance) - 6, rowY + 6, accent, false);
+            graphics.pose().popMatrix();
             rowY += 23;
         }
         graphics.pose().popMatrix();

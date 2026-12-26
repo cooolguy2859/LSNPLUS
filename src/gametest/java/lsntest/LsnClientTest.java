@@ -375,7 +375,7 @@ public class LsnClientTest implements FabricClientGameTest {
             // Control center: every tab opens and every button is on screen.
             c.runOnClient(mc -> mc.player.connection.sendCommand("lsn"));
             c.waitTicks(10);
-            for (int tab = 0; tab < 5; tab++) {
+            for (int tab = 0; tab < 6; tab++) {
                 double[] at = c.computeOnClient(mc -> {
                     var screen = mc.gui.screen();
                     int w = Math.min(440, screen.width - 16);
@@ -398,8 +398,28 @@ public class LsnClientTest implements FabricClientGameTest {
                         throw new RuntimeException(e);
                     }
                 });
-                check(page.equals(new String[] {"GENERAL", "HUD", "CANNON", "ONLINE", "KEYS"}[tab]), "clicking tab " + tab + " opens " + page);
+                check(page.equals(new String[] {"GENERAL", "HUD", "CANNON", "ONLINE", "SOUNDS", "KEYS"}[tab]), "clicking tab " + tab + " opens " + page);
                 c.takeScreenshot("menu-" + tab);
+                if (tab == 3) {
+                    c.getInput().typeChars("GuiEnemy");
+                    c.getInput().pressKey(InputConstants.KEY_RETURN);
+                    c.waitTicks(10);
+                    check(c.computeOnClient(mc -> ((java.util.Set<?>) call("dev.cannonlines.EnemyList", "all", new Class<?>[0])).contains("GuiEnemy")),
+                        "a typed name is added to the enemy list from the menu");
+                    check(c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.Sounds", "played", new Class<?>[] {String.class}, "add")),
+                        "adding an enemy makes a sound");
+                    c.takeScreenshot("menu-enemy-added");
+                    c.runOnClient(mc -> call("dev.cannonlines.EnemyList", "removeFromMenu", new Class<?>[] {String.class}, "GuiEnemy"));
+                    c.waitTicks(10);
+                    check(c.computeOnClient(mc -> !((java.util.Set<?>) call("dev.cannonlines.EnemyList", "all", new Class<?>[0])).contains("GuiEnemy")),
+                        "and removed again");
+                }
+                if (tab == 4) {
+                    for (String kind : new String[] {"Raid TNT", "Eye of Ender", "Vex", "Cannon"}) {
+                        c.runOnClient(mc -> call("dev.cannonlines.Sounds", "alert", new Class<?>[] {String.class}, kind));
+                        c.waitTicks(2);
+                    }
+                }
             }
             for (String sound : new String[] {"tab", "alert", "open"}) {
                 check(c.computeOnClient(mc -> (Boolean) call("dev.cannonlines.Sounds", "played", new Class<?>[] {String.class}, sound)),

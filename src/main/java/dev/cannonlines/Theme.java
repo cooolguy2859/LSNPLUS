@@ -94,6 +94,8 @@ public final class Theme {
         private final ItemStack icon;
         private final BooleanSupplier selected;
         private float hover;
+        /** Null until first drawn, so a screen that opens under the mouse stays quiet. */
+        private Boolean wasUnderMouse;
         private long lastFrame = System.nanoTime();
 
         public Button(int x, int y, int w, int h, Component message, ItemStack icon, BooleanSupplier selected, Runnable action) {
@@ -119,6 +121,8 @@ public final class Theme {
 
         /** How far the hover highlight has faded in. */
         float hover() {
+            if (wasUnderMouse != null && !wasUnderMouse && isHovered() && active) Sounds.hover();
+            wasUnderMouse = isHovered();
             hover = approach(hover, isHoveredOrFocused() ? 1.0F : 0.0F, lastFrame);
             lastFrame = System.nanoTime();
             return hover;

@@ -2,6 +2,7 @@ package net.lifesteal.lsnplus.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.cannonlines.CannonLinesClient;
+import dev.cannonlines.EnemyList;
 import dev.cannonlines.HubJoin;
 import dev.cannonlines.Keys;
 import dev.cannonlines.MendIq;
@@ -16,6 +17,9 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.PlayerFaceExtractor;
+import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -26,6 +30,8 @@ import net.minecraft.world.item.Items;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
@@ -35,7 +41,7 @@ public final class LSNPlusScreen extends Screen {
     private static boolean openRequested;
 
     private enum Page {
-        GENERAL("General", Items.COMPASS), HUD("HUD", Items.PAINTING), CANNON("Cannons", Items.FIRE_CHARGE), ONLINE("Online", Items.PAPER), KEYS("Keys", Items.TRIPWIRE_HOOK);
+        GENERAL("General", Items.COMPASS), HUD("HUD", Items.PAINTING), CANNON("Cannons", Items.FIRE_CHARGE), ONLINE("Enemies", Items.PLAYER_HEAD), SOUNDS("Sounds", Items.NOTE_BLOCK), KEYS("Keys", Items.TRIPWIRE_HOOK);
         final String title;
         final Item icon;
         Page(String title, Item icon) {
@@ -54,6 +60,14 @@ public final class LSNPlusScreen extends Screen {
     private static final int KEY_ROW = 22;
     /** The key waiting for a press on the Keys tab. */
     private KeyMapping binding;
+
+    private EditBox nameBox;
+    private String typed = "";
+    /** The enemy whose remove button was clicked once. */
+    private String removing;
+    private List<String> listed = List.of();
+    private int scroll;
+    private int tried;
 
     private final Screen parent;
     private final List<Label> labels = new ArrayList<>();
@@ -108,6 +122,8 @@ public final class LSNPlusScreen extends Screen {
                 new ItemStack(tab.icon), () -> tab == page, () -> {
                     page = tab;
                     binding = null;
+                    removing = null;
+                    scroll = 0;
                     notice = "";
                     rebuildWidgets();
                 }));
@@ -130,8 +146,6 @@ public final class LSNPlusScreen extends Screen {
                 toggle(Items.PLAYER_HEAD, "Enemy list", "Who is online", CannonLinesClient::isEnemyHudEnabled, CannonLinesClient::setEnemyHudEnabled);
                 toggle(Items.BELL, "Alerts", "Cannon, TNT, eye, vex", CannonLinesClient::isAlertsHudEnabled, CannonLinesClient::setAlertsHudEnabled);
                 action(Items.ITEM_FRAME, "Layout", "Move and resize panels", "Edit", CannonLinesClient::openHudEditor);
-                toggle(Items.NOTE_BLOCK, "Menu sounds", "Clicks and switches", Sounds::menuOn, Sounds::setMenuOn);
-                toggle(Items.JUKEBOX, "Alert sounds", "Bell for a new alert", Sounds::alertsOn, Sounds::setAlertsOn);
             }
             case CANNON -> {
                 toggle(Items.TNT, "CannonLines", "All cannon visuals", CannonLinesClient::isLinesEnabled, CannonLinesClient::setLinesEnabled);
@@ -143,7 +157,23 @@ public final class LSNPlusScreen extends Screen {
                 });
                 action(Items.SPYGLASS, "Scan", "Record entities near you", "Scan", () -> notice = CannonLinesClient.scanNearby());
             }
-            case ONLINE -> { }
+            case ONLINE -> enemies();
+            case SOUNDS -> {
+                toggle(Items.NOTE_BLOCK, "Menu sounds", "Clicks, switches, pings", Sounds::menuOn, Sounds::setMenuOn);
+                toggle(Items.FEATHER, "Hover ticks", "When the mouse moves over", Sounds::hoverOn, Sounds::setHoverOn);
+                toggle(Items.JUKEBOX, "Alert sounds", "One for each kind of alert", Sounds::alertsOn, Sounds::setAlertsOn);
+                toggle(Items.BELL, "Enemy online", "Sound and message", Sounds::enemyOnlineOn, Sounds::setEnemyOnlineOn);
+                action(Items.GOAT_HORN, "Volume", "Now " + Sounds.volume() + "%", "Change", () -> {
+                    Sounds.nextVolume();
+                    rebuildWidgets();
+                });
+                action(Items.TNT, "Try an alert", "Cannon, TNT, eye, vex", "Play", () -> {
+                    String[] kinds = {"Cannon", "Raid TNT", "Eye of Ender", "Vex"};
+                    String kind = kinds[tried++ % kinds.length];
+                    Sounds.alert(kind);
+                    notice = "Played: " + kind;
+                });
+            }
             case KEYS -> {
                 for (KeyMapping key : Keys.managed()) {
                     Component shown = key == binding ? Component.literal("> ... <")
@@ -160,6 +190,109 @@ public final class LSNPlusScreen extends Screen {
         }
     }
 
+    private static final int ENEMY_ROW = 18;
+
+    private int enemiesPerPage() {
+        return Math.max(1, (shellHeight - 90) / ENEMY_ROW);
+    }
+
+    /** The shared enemy list: a box to add a name, then one row per enemy with a remove button. */
+    private void enemies() {
+        int x = left + 98;
+        int w = shellWidth - 106;
+        nameBox = new EditBox(font, x, top + 39, w - 56, 18, Component.literal("Player name"));
+        nameBox.setMaxLength(16);
+        nameBox.setHint(Component.literal("Player name..."));
+        nameBox.setValue(typed);
+        nameBox.setResponder(value -> typed = value);
+        addRenderableWidget(nameBox);
+        setFocused(nameBox);
+        addRenderableWidget(new Theme.Button(left + shellWidth - 58, top + 38, 50, 20, "Add", this::addEnemy));
+
+        listed = EnemyList.sorted(EnemyList.online(minecraft));
+        int per = enemiesPerPage();
+        scroll = Math.max(0, Math.min(scroll, listed.size() - per));
+        int y = top + 64;
+        for (String name : listed.subList(scroll, Math.min(listed.size(), scroll + per))) {
+            boolean sure = name.equals(removing);
+            int buttonWidth = sure ? 40 : 18;
+            addRenderableWidget(new Theme.Button(left + shellWidth - 10 - buttonWidth, y, buttonWidth, 16,
+                sure ? "Sure?" : "\u00d7", () -> {
+                    // The list is shared, so removing takes a second click.
+                    if (name.equals(removing)) {
+                        EnemyList.removeFromMenu(name);
+                        Sounds.remove();
+                        notice = "Removed " + name;
+                        removing = null;
+                    } else {
+                        removing = name;
+                        notice = "Click again: removes for everyone";
+                    }
+                    rebuildWidgets();
+                }));
+            y += ENEMY_ROW;
+        }
+        if (listed.size() > per) {
+            addRenderableWidget(new Theme.Button(left + shellWidth - 50, top + shellHeight - 22, 20, 16, "\u25b2", () -> scrollBy(-per)));
+            addRenderableWidget(new Theme.Button(left + shellWidth - 28, top + shellHeight - 22, 20, 16, "\u25bc", () -> scrollBy(per)));
+        }
+    }
+
+    private void drawEnemies(GuiGraphicsExtractor graphics, int x) {
+        Set<String> online = EnemyList.online(minecraft);
+        if (listed.isEmpty()) {
+            graphics.text(font, "No enemies yet. Type a name and press Enter.", x + 4, top + 68, Theme.MUTED, false);
+        }
+        int y = top + 64;
+        for (String name : listed.subList(scroll, Math.min(listed.size(), scroll + enemiesPerPage()))) {
+            boolean here = online.contains(name.toLowerCase(Locale.ROOT));
+            Theme.round(graphics, x, y, shellWidth - 106, 16, here ? 0xFF2A2030 : 0xFF151F31);
+            PlayerInfo info = minecraft.getConnection() == null ? null : minecraft.getConnection().getPlayerInfo(name);
+            if (info != null) {
+                PlayerFaceExtractor.extractRenderState(graphics, info.getSkin(), x + 4, y + 3, 10);
+            } else {
+                graphics.fill(x + 4, y + 3, x + 14, y + 13, 0xFF2A364A);
+                graphics.centeredText(font, name.substring(0, 1).toUpperCase(Locale.ROOT), x + 9, y + 4, Theme.MUTED);
+            }
+            graphics.text(font, name, x + 20, y + 4, here ? Theme.TEXT : Theme.MUTED, true);
+            graphics.text(font, here ? "\u25cf ONLINE" : "\u25cb offline", x + 128, y + 4, here ? 0xFF55FF88 : 0xFF56647A, false);
+            y += ENEMY_ROW;
+        }
+    }
+
+    private void addEnemy() {
+        String name = typed.trim();
+        if (EnemyList.addFromMenu(name)) {
+            typed = "";
+            removing = null;
+            Sounds.add();
+            notice = "Added " + name;
+        } else {
+            Sounds.error();
+            notice = name.matches("[A-Za-z0-9_]{1,16}") ? name + " is already listed" : "Enter a player name";
+        }
+        rebuildWidgets();
+    }
+
+    private void scrollBy(int rows) {
+        int before = scroll;
+        scroll = Math.max(0, Math.min(scroll + rows, listed.size() - enemiesPerPage()));
+        if (scroll != before) rebuildWidgets();
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double scrollX, double scrollY) {
+        if (page != Page.ONLINE || scrollY == 0) return super.mouseScrolled(x, y, scrollX, scrollY);
+        scrollBy(scrollY > 0 ? -1 : 1);
+        return true;
+    }
+
+    /** Names shared by someone else show up while the list is open. */
+    @Override
+    public void tick() {
+        if (page == Page.ONLINE && !listed.equals(EnemyList.sorted(EnemyList.online(minecraft)))) rebuildWidgets();
+    }
+
     private void bind(InputConstants.Key pressed) {
         KeyMapping key = binding;
         binding = null;
@@ -173,6 +306,10 @@ public final class LSNPlusScreen extends Screen {
 
     @Override
     public boolean keyPressed(KeyEvent event) {
+        if (binding == null && page == Page.ONLINE && event.isConfirmation() && nameBox.isFocused()) {
+            addEnemy();
+            return true;
+        }
         if (binding == null) return super.keyPressed(event);
         bind(event.isEscape() ? InputConstants.UNKNOWN : InputConstants.getKey(event));
         return true;
@@ -232,13 +369,9 @@ public final class LSNPlusScreen extends Screen {
                 y += KEY_ROW;
             }
         }
-        if (page == Page.ONLINE) {
-            String[] help = {"Global chat", "/lsnchat <message>", "/lsnchat history", "",
-                "Enemy list, shared by everyone", "/enemy add <player>", "/enemy remove <player>", "/enemy list"};
-            for (int i = 0; i < help.length; i++) graphics.text(font, help[i], x + 4, top + 42 + i * 12, 0xFFD7E2F0, false);
-        }
+        if (page == Page.ONLINE) drawEnemies(graphics, x);
         if (!notice.isEmpty()) {
-            graphics.text(font, font.plainSubstrByWidth(notice, shellWidth - 108), x, top + shellHeight - 18, Theme.ACCENT, false);
+            graphics.text(font, font.plainSubstrByWidth(notice, shellWidth - (page == Page.ONLINE ? 170 : 108)), x, top + shellHeight - 18, Theme.ACCENT, false);
         }
         super.extractRenderState(graphics, mouseX, mouseY, delta);
         float target = top + 40 + page.ordinal() * 24;

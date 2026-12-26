@@ -32,6 +32,10 @@ LSN+ is the combined Fabric client mod for Lifesteal.net, targeting Minecraft 26
 
 The keys of LSN+ and Ping Wheel are not listed in Minecraft's Controls. Change them in Mod Menu → LSN+ → **Keys** (click a key, then press the new one; Esc clears it). Mend IQ is switched on and off with **Smart mend** on the General page, and its own key is set in **Mend IQ settings**.
 
+## Menu and sounds
+
+The **Enemies** page adds names (type, then Enter), shows who is online and removes names (click × twice). The **Sounds** page switches menu sounds, hover ticks, alert sounds (cannon, TNT, eye and vex each sound different) and the message when an enemy comes online, and sets their volume.
+
 ## Commands
 
 - `/cannonlines [on|off|length <1-500>|flip|clear|status]` — control cannon trails and remembered cannons.

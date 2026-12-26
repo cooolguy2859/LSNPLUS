@@ -150,6 +150,7 @@ public final class Sharing {
         PINGS.removeIf(ping -> ping.player.equals(player));
         PINGS.add(new Ping(player, message.get("dim").getAsString(), position, System.currentTimeMillis() + LIFETIME_MS));
         client.player.sendOverlayMessage(Component.literal(player + " placed a ping."));
+        Sounds.ping();
     }
 
     /** Other players' unexpired pings in the current dimension. */
